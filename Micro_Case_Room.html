@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07130f">
-  <meta name="description" content="Explore the organism identification pathways from the Microbiology Hub as an interactive tree.">
+  <meta name="description" content="Explore only the bacterial organisms in your Microbiology Hub flowcharts by taxonomic lineage.">
   <title>Interactive Micro Life Tree • MLS</title>
   <style>
     :root{color-scheme:dark;--bg:#07130f;--panel:#10221b;--line:#254b3a;--text:#e7f5e9;--muted:#9bb7a8;--green:#67dca4;--pink:#f391bd;--blue:#8cc7ef;--gold:#f5c77d}
@@ -91,9 +91,13 @@
     .detail-image{margin:0;min-width:0}
     .detail-image img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#f4f8f2;border-radius:10px;border:1px solid #4a805e}
     .detail-image.agar img{border-radius:50%}
+    .image-placeholder{display:grid;place-items:center;width:100%;aspect-ratio:1;padding:12px;text-align:center;color:#a9c8b2;background:#1a3a29;border:1px dashed #5a8b68;border-radius:10px;font-size:12px}
+    .detail-image.agar .image-placeholder{border-radius:50%}
     .detail-image figcaption{text-align:center;color:#b7d7bd;font-size:11px;margin-top:4px}
     .detail-link{display:block;width:100%;text-align:left;color:#d6f3dc;border:1px solid #396248;background:#193b2b;border-radius:9px;padding:8px 10px;margin-top:6px;font-size:12px}
     .detail-link:hover{background:#265337}
+    .detail-route{margin:10px 0 16px}
+    .detail-route strong{display:block;font-size:12px;color:#d7f0de;margin-bottom:7px}
     .detail-note{white-space:pre-wrap;color:#e1ebdc;font-size:13px;line-height:1.55}
     .status-toast{position:absolute;z-index:10;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(550px,calc(100vw - 24px));padding:10px 15px;border-radius:12px;background:#214c32;border:1px solid #69bd84;box-shadow:0 10px 30px #0008;color:#e7ffee;text-align:center;font-size:12px;display:none}
     .status-toast.show{display:block}
@@ -123,34 +127,33 @@
     <a class="brand" href="index.html#interactive" aria-label="Back to MLS Interactive Tools"><span class="brand-mark" aria-hidden="true">✳</span><span class="brand-name">Micro Life Tree<small>MLS interactive</small></span></a>
     <div class="top-search">
       <span class="search-icon" aria-hidden="true">⌕</span>
-      <input id="search" type="search" placeholder="Search an organism, test, or branch…" autocomplete="off" aria-label="Search the Micro Life Tree" aria-expanded="false" aria-controls="searchResults">
+      <input id="search" type="search" placeholder="Search a bacterial organism or taxon…" autocomplete="off" aria-label="Search the Micro Life Tree" aria-expanded="false" aria-controls="searchResults">
       <button class="search-clear" id="clearSearch" type="button" aria-label="Clear search">×</button>
       <div class="search-results" id="searchResults" role="listbox"></div>
     </div>
     <div class="top-actions">
       <button class="btn" type="button" id="refreshBtn" title="Load the latest Microbiology Hub graph">↻ Refresh Hub</button>
       <button class="btn" type="button" id="fitBtn">Fit tree</button>
-      <a class="btn" href="../Hubs/Microbiology_hub.html#charts" target="_blank" rel="noopener">Edit in Hub ↗</a>
     </div>
   </header>
-  <main class="stage" id="stage" aria-label="Interactive organism identification tree">
-    <svg id="tree" role="img" aria-label="Expandable Microbiology Hub identification tree">
+  <main class="stage" id="stage" aria-label="Interactive bacterial taxonomy tree">
+    <svg id="tree" role="img" aria-label="Expandable bacterial taxonomy tree from Microbiology Hub organisms">
       <defs>
         <filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <g id="viewport"><g id="rings" class="world-rings"></g><g id="edges"></g><g id="nodes"></g></g>
     </svg>
     <section class="floating intro">
-      <div class="eyebrow">Explore your lab graph</div>
+      <div class="eyebrow">Domain Bacteria</div>
       <h1>Interactive Micro Life Tree</h1>
-      <p>Open branches to follow the organism identification paths you created in the Microbiology Hub.</p>
+      <p>Explore the bacteria on your Hub flowcharts by phylum, class, order, family, and genus. Tests and images appear when you select an organism.</p>
       <div class="source"><span class="source-dot" id="sourceDot"></span><span id="sourceLabel">Connecting to Microbiology Hub…</span></div>
       <div class="source-tools"><button type="button" id="downloadGraph">Download graph</button><button type="button" id="importGraph">Import graph</button></div>
     </section>
-    <section class="floating branches" aria-label="Graph branches">
-      <h2>Branches</h2>
+    <section class="floating branches" aria-label="Bacterial phyla">
+      <h2>Kingdoms in your Hub</h2>
       <div id="branchFilters"></div>
-      <div class="branch-tip">Click a node to open it. Drag to move, scroll to zoom.</div>
+      <div class="branch-tip">Select a taxon to open it. Select an organism for its Hub workup and images.</div>
     </section>
     <section class="details" id="details" aria-live="polite"></section>
     <div class="zoom-tools" aria-label="Tree controls">
@@ -158,7 +161,7 @@
       <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out">−</button>
       <button class="btn icon" id="resetView" type="button" aria-label="Reset view">⌂</button>
     </div>
-    <div class="empty-state" id="emptyState"><div class="empty-card"><div class="eyebrow">Graph unavailable</div><h2>Open your Hub graph first</h2><p id="emptyMessage">The saved Microbiology Hub graph could not be loaded yet.</p><button class="btn primary" type="button" id="retryBtn">Try again</button><button class="btn" type="button" id="emptyImportBtn">Import graph file</button><a class="btn" href="../Hubs/Microbiology_hub.html#charts" target="_blank" rel="noopener">Open Microbiology Hub ↗</a></div></div>
+    <div class="empty-state" id="emptyState"><div class="empty-card"><div class="eyebrow">Graph unavailable</div><h2>Load your Hub organisms</h2><p id="emptyMessage">The saved Microbiology Hub graph could not be loaded yet.</p><button class="btn primary" type="button" id="retryBtn">Try again</button><button class="btn" type="button" id="emptyImportBtn">Import graph file</button></div></div>
     <input id="graphFile" type="file" accept=".json,application/json" hidden>
     <div class="status-toast" id="toast" role="status"></div>
   </main>
@@ -173,6 +176,10 @@
   var HUB_ROW='microbiology_hub';
   var COLORS=['#7ebdec','#ef94bf','#80dcaa','#f5c77d','#b8a2ef'];
   var PREFERRED=['flow_gram_positive','flow_gram_negative','flow_others'];
+  var TAXON_SEED={"Bacillus":["Bacillati","Bacillota","Bacilli","Caryophanales","Bacillaceae","Bacillus"],"Bordetella":["Pseudomonadati","Pseudomonadota","Betaproteobacteria","Burkholderiales","Alcaligenaceae","Bordetella"],"Brucella":["Pseudomonadati","Pseudomonadota","Alphaproteobacteria","Hyphomicrobiales","Brucellaceae","Brucella"],"Campylobacter":["Pseudomonadati","Campylobacterota","Epsilonproteobacteria","Campylobacterales","Campylobacteraceae","Campylobacter"],"Chlamydia":["Pseudomonadati","Chlamydiota","Chlamydiia","Chlamydiales","Chlamydiaceae","Chlamydia"],"Clostridioides":["Bacillati","Bacillota","Clostridia","Peptostreptococcales","Peptostreptococcaceae","Clostridioides"],"Corynebacterium":["Bacillati","Actinomycetota","Actinomycetes","Mycobacteriales","Corynebacteriaceae","Corynebacterium"],"Enterobacterales":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","",""],"Enterococcus":["Bacillati","Bacillota","Bacilli","Lactobacillales","Enterococcaceae","Enterococcus"],"Erysipelothrix":["Bacillati","Bacillota","Erysipelotrichia","Erysipelotrichales","Erysipelotrichaceae","Erysipelothrix"],"Escherichia":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Enterobacteriaceae","Escherichia"],"Fusobacterium":["Fusobacteriati","Fusobacteriota","Fusobacteriia","Fusobacteriales","Fusobacteriaceae","Fusobacterium"],"Gardnerella":["Bacillati","Actinomycetota","Actinomycetes","Bifidobacteriales","Bifidobacteriaceae","Gardnerella"],"Haemophilus":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Pasteurellales","Pasteurellaceae","Haemophilus"],"Klebsiella":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Enterobacteriaceae","Klebsiella"],"Listeria":["Bacillati","Bacillota","Bacilli","Caryophanales","Listeriaceae","Listeria"],"Moraxella":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Moraxellales","Moraxellaceae","Moraxella"],"Mycobacterium":["Bacillati","Actinomycetota","Actinomycetes","Mycobacteriales","Mycobacteriaceae","Mycobacterium"],"Neisseria":["Pseudomonadati","Pseudomonadota","Betaproteobacteria","Neisseriales","Neisseriaceae","Neisseria"],"Proteus":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Morganellaceae","Proteus"],"Pseudomonas":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Pseudomonadales","Pseudomonadaceae","Pseudomonas"],"Salmonella":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Enterobacteriaceae","Salmonella"],"Shigella":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Enterobacteriaceae","Shigella"],"Staphylococcus":["Bacillati","Bacillota","Bacilli","Caryophanales","Staphylococcaceae","Staphylococcus"],"Streptococcus":["Bacillati","Bacillota","Bacilli","Lactobacillales","Streptococcaceae","Streptococcus"],"Vibrio":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Vibrionales","Vibrionaceae","Vibrio"],"Yersinia":["Pseudomonadati","Pseudomonadota","Gammaproteobacteria","Enterobacterales","Yersiniaceae","Yersinia"]};
+  var TAXON_CACHE_KEY='micro-life-tree-taxonomy-v1';
+  var taxonomyCache={};try{taxonomyCache=JSON.parse(localStorage.getItem(TAXON_CACHE_KEY)||'{}')||{}}catch(error){}
+  var pendingTaxa=new Set(),taxonomyLookupBusy=false,organismCount=0;
   var nodes=new Map(),rootId='tree:root',expanded=new Set([rootId]),enabled=new Set(),selectedId=null,sourceName='',latestData=null,latestTime=0,positions=new Map();
   var view={x:0,y:0,scale:1},drag=null,hasView=false,toastTimer=0;
   var stage=document.getElementById('stage'),svg=document.getElementById('tree'),viewport=document.getElementById('viewport');
@@ -216,7 +223,7 @@
     document.getElementById('emptyState').classList.remove('show');
     latestData=chosen.data;latestTime=chosen.time;sourceName=chosen.name;
     buildGraph(chosen.data);
-    setSource(chosen.name+' · '+(nodes.size-1)+' boxes',remoteError?'':'live');
+    setSource(chosen.name+' · '+organismCount+' bacteria',remoteError?'':'live');
     if(remoteError&&chosen)notify('Showing the graph saved in this browser.');
     renderFilters();render();
     if(!hasView){fitView();hasView=true}
@@ -229,41 +236,117 @@
     var combined=list.find(function(c){return c.id==='all_combined'});
     return combined?[combined]:list.slice(0,3);
   }
-  function buildGraph(data){
-    var previousExpanded=new Set(expanded),previousEnabled=new Set(enabled);
-    nodes=new Map();positions=new Map();
-    nodes.set(rootId,{id:rootId,label:'Micro Life Tree',raw:'Micro Life Tree',parent:null,children:[],depth:0,chartId:'',color:'#8ce0ad',kind:'root',path:[],links:[]});
-    chooseCharts(data).forEach(function(chart,index){
-      var color=chartColor(index),chartId=String(chart.id||'chart'+index),root=String(chart.root||chart.title||'Branch').trim(),chartRootId=chartId+'|'+root;
-      var chartRoot={id:chartRootId,label:clean(root),raw:root,parent:rootId,children:[],depth:1,chartId:chartId,chartTitle:chart.title||root,color:color,kind:'branch',path:[root],links:[],notes:'',images:{}};
-      nodes.set(chartRootId,chartRoot);nodes.get(rootId).children.push(chartRootId);
-      (chart.paths||[]).forEach(function(rawPath){
-        var path=parts(rawPath);if(!path.length)return;
-        if(path[0]!==root)path.unshift(root);
-        var parent=chartRootId;
-        for(var i=1;i<path.length;i++){
-          var key=path.slice(0,i+1).join(' > '),id=chartId+'|'+key;
-          if(!nodes.has(id)){
-            var style=(chart.nodeStyles&&chart.nodeStyles[key])||{};
-            var edge=(chart.treeEdges&&chart.treeEdges[key])||{};
-            var node={id:id,label:clean(path[i]),raw:path[i],parent:parent,children:[],depth:i+1,chartId:chartId,chartTitle:chart.title||root,color:color,kind:'step',path:path.slice(0,i+1),gramId:badge(path[i]),notes:String((chart.nodeNotes&&chart.nodeNotes[key]||{}).text||''),images:(chart.organismImages&&chart.organismImages[key])||{},sticker:(chart.organismStickers&&chart.organismStickers[key])||'',fill:style.fillColor||'',border:style.borderColor||((chart.colors&&chart.colors[key])||''),edgeLabel:String(edge.label||''),hiddenLine:!!edge.hidden,links:[]};
-            nodes.set(id,node);
-            nodes.get(parent).children.push(id);
-          }
-          parent=id;
+  function sourceNameFor(raw){return clean(raw).replace(/^Probable\s+/i,'').trim()}
+  function genusFor(label){
+    if(/^Staph coagulase negative$/i.test(label))return 'Staphylococcus';
+    if(/^Viridans group Streptococcus$/i.test(label))return 'Streptococcus';
+    if(/^Mycobacteria$/i.test(label))return 'Mycobacterium';
+    if(/^E\.\s*coli\b/i.test(label))return 'Escherichia';
+    if(/^Enterobacterales$/i.test(label))return 'Enterobacterales';
+    if(/^(HACEK organisms|Mixed enteric flora|Fusobacterium and spirochetes)$/i.test(label))return '';
+    var match=label.match(/^([A-Z][a-z]+)\s+(?:[a-z]|sp\.?|spp\.?|species)/);
+    return match?match[1]:'';
+  }
+  function organismCandidate(raw,key,chart){
+    var label=sourceNameFor(raw),tag=badge(raw);
+    if(/new branch|add species|placeholder|^yeast seen$/i.test(label))return false;
+    if(/yeast|fung|mold/i.test(tag)||/^(Candida|Cryptococcus|Aspergillus)\b/i.test(label))return false;
+    if(/^(HACEK organisms|Mixed enteric flora|Fusobacterium and spirochetes|Staph coagulase negative|Viridans group Streptococcus|Mycobacteria|Enterobacterales)$/i.test(label))return true;
+    if(/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe|Special|Flora)\b/i.test(tag))return true;
+    if(/^E\.\s*coli\b/i.test(label))return true;
+    if(/^[A-Z][a-z]+\s+(?:[a-z][a-z0-9.-]*|sp\.?|spp\.?|species)\b/.test(label))return true;
+    var style=chart.nodeStyles&&chart.nodeStyles[key]||{};
+    return style.shape==='oval'&&!!genusFor(label);
+  }
+  function extractOrganisms(data){
+    var found=new Map();
+    chooseCharts(data).forEach(function(chart){
+      var paths=(chart.paths||[]).map(function(raw){return String(raw||'').trim()}).filter(Boolean);
+      paths.forEach(function(path){
+        if(paths.some(function(other){return other!==path&&other.indexOf(path+' > ')===0}))return;
+        var steps=parts(path),raw=steps[steps.length-1],label=sourceNameFor(raw);
+        if(!organismCandidate(raw,path,chart))return;
+        var key=label.toLowerCase().replace(/\s+/g,' '),images=(chart.organismImages&&chart.organismImages[path])||{},note=chart.nodeNotes&&chart.nodeNotes[path],record=found.get(key);
+        if(!record){
+          record={label:label,raw:raw,gramId:badge(raw),genus:genusFor(label),images:{},notes:[],routes:[],chartTitles:[],sourceCharts:[]};
+          found.set(key,record);
         }
-      });
-      (chart.links||[]).forEach(function(link){
-        var from=chartId+'|'+String(link.from||''),to=chartId+'|'+String(link.to||'');
-        if(nodes.has(from)&&nodes.has(to)&&from!==to){nodes.get(from).links.push({to:to,label:String(link.label||'')});nodes.get(to).links.push({to:from,label:String(link.label||'')})}
+        if(images.media||images.image)record.images.media=images.media||images.image;
+        if(images.gram||images.gramImage)record.images.gram=images.gram||images.gramImage;
+        var noteText=String(note&&typeof note==='object'?(note.text||note.note||''):(note||'')).trim();
+        if(noteText&&!record.notes.includes(noteText))record.notes.push(noteText);
+        var route={chart:chart.title||chart.root||'Hub flowchart',steps:steps.slice(1,-1).map(clean)};
+        if(!record.routes.some(function(item){return item.chart===route.chart&&item.steps.join('|')===route.steps.join('|')}))record.routes.push(route);
+        (chart.links||[]).filter(function(link){return String(link.to||'')===path}).forEach(function(link){
+          var alternate={chart:(chart.title||chart.root||'Hub flowchart')+' · alternate route',steps:parts(link.from).slice(1).map(clean)};
+          if(alternate.steps.length&&!record.routes.some(function(item){return item.steps.join('|')===alternate.steps.join('|')}))record.routes.push(alternate);
+        });
+        if(!record.chartTitles.includes(route.chart))record.chartTitles.push(route.chart);
+        if(!record.sourceCharts.includes(chart.id))record.sourceCharts.push(chart.id);
       });
     });
-    nodes.forEach(function(node){if(node.kind==='step'&&!node.children.length)node.kind='organism';node.descendants=countDescendants(node.id)});
+    return Array.from(found.values()).sort(function(a,b){return a.label.localeCompare(b.label)});
+  }
+  function lineageFor(entry){
+    if(!entry.genus)return ['Unplaced bacterial groups'];
+    if(Object.prototype.hasOwnProperty.call(TAXON_SEED,entry.genus))return TAXON_SEED[entry.genus];
+    if(Object.prototype.hasOwnProperty.call(taxonomyCache,entry.genus))return taxonomyCache[entry.genus]||((entry.sourceCharts.some(function(id){return id==='flow_gram_positive'||id==='flow_gram_negative'})||/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId))?['Unplaced bacterial groups']:null);
+    pendingTaxa.add(entry.genus);
+    return entry.sourceCharts.some(function(id){return id==='flow_gram_positive'||id==='flow_gram_negative'})||/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId)?['Placement pending']:null;
+  }
+  function countOrganisms(id){var node=nodes.get(id);return node.kind==='organism'?1:node.children.reduce(function(sum,child){return sum+countOrganisms(child)},0)}
+  function buildGraph(data){
+    var previousExpanded=new Set(expanded),previousEnabled=new Set(enabled);
+    nodes=new Map();positions=new Map();pendingTaxa=new Set();organismCount=0;
+    nodes.set(rootId,{id:rootId,label:'Bacteria',rank:'Domain',parent:null,children:[],depth:0,color:'#8ce0ad',kind:'root',path:[],links:[]});
+    extractOrganisms(data).forEach(function(entry){
+      var lineage=lineageFor(entry);if(!lineage)return;
+      var ranks=['Kingdom','Phylum','Class','Order','Family','Genus'],parent=rootId,path=[],color='#8ce0ad';
+      lineage.forEach(function(name,index){
+        if(!name||name.toLowerCase()===entry.label.toLowerCase())return;
+        path.push(name);
+        var id='taxon:'+path.join('|');
+        if(!nodes.has(id)){
+          var depth=path.length,top=path[1]||path[0],colorIndex=Math.abs(Array.from(top).reduce(function(n,ch){return n+ch.charCodeAt(0)},0))%COLORS.length;
+          color=chartColor(colorIndex);
+          nodes.set(id,{id:id,label:name,rank:ranks[index]||'Group',parent:parent,children:[],depth:depth,color:color,kind:'taxon',path:path.slice(),links:[]});
+          nodes.get(parent).children.push(id);
+        }
+        parent=id;color=nodes.get(id).color;
+      });
+      var id='organism:'+entry.label.toLowerCase();
+      nodes.set(id,{id:id,label:entry.label,raw:entry.raw,parent:parent,children:[],depth:nodes.get(parent).depth+1,color:color,kind:'organism',rank:lineage.indexOf(entry.label)>=0?ranks[lineage.indexOf(entry.label)]:'Organism',path:path.concat(entry.label),gramId:entry.gramId,notes:entry.notes.join('\n\n'),images:entry.images,routes:entry.routes,chartTitle:entry.chartTitles.join(', '),links:[]});
+      nodes.get(parent).children.push(id);organismCount++;
+    });
+    nodes.forEach(function(node){node.children.sort(function(a,b){return nodes.get(a).label.localeCompare(nodes.get(b).label)});node.descendants=countDescendants(node.id);node.organismCount=countOrganisms(node.id)});
     expanded=new Set(Array.from(previousExpanded).filter(function(id){return nodes.has(id)}));expanded.add(rootId);
     enabled=new Set(Array.from(previousEnabled).filter(function(id){return nodes.has(id)&&nodes.get(id).parent===rootId}));
     if(!enabled.size)nodes.get(rootId).children.forEach(function(id){enabled.add(id)});
     if(selectedId&&!nodes.has(selectedId))selectedId=null;
     if(selectedId)showDetails(selectedId);
+    if(pendingTaxa.size)resolvePendingTaxa();
+  }
+  async function resolvePendingTaxa(){
+    if(taxonomyLookupBusy||!pendingTaxa.size)return;
+    taxonomyLookupBusy=true;var completed=false;
+    var names=Array.from(pendingTaxa),controller=new AbortController(),timer=setTimeout(function(){controller.abort()},12000);
+    try{
+      var url='https://api.ncbi.nlm.nih.gov/datasets/v2/taxonomy/taxon/'+names.map(encodeURIComponent).join(',')+'/dataset_report';
+      var response=await fetch(url,{signal:controller.signal});if(!response.ok)throw new Error('Taxonomy lookup failed');
+      var report=await response.json();
+      names.forEach(function(name){taxonomyCache[name]=null});
+      (report.reports||[]).forEach(function(item){
+        var name=item.query&&item.query[0],taxon=item.taxonomy||{},classify=taxon.classification||{};
+        if(!name||!names.includes(name)||!classify.domain||classify.domain.name!=='Bacteria')return;
+        var actual=taxon.current_scientific_name&&taxon.current_scientific_name.name||'';
+        if(actual.toLowerCase()!==name.toLowerCase())return;
+        taxonomyCache[name]=['kingdom','phylum','class','order','family','genus'].map(function(rank){return classify[rank]&&classify[rank].name||''});
+      });
+      try{localStorage.setItem(TAXON_CACHE_KEY,JSON.stringify(taxonomyCache))}catch(error){}
+      completed=true;
+      if(latestData){buildGraph(latestData);renderFilters();render();fitView();setSource(sourceName+' · '+organismCount+' bacteria','live')}
+    }catch(error){notify('Some new names need taxonomy lookup. Your Hub entries are unchanged.')}
+    finally{clearTimeout(timer);taxonomyLookupBusy=false;if(completed&&pendingTaxa.size)resolvePendingTaxa()}
   }
   function countDescendants(id){var node=nodes.get(id);if(!node)return 0;return node.children.reduce(function(sum,child){return sum+1+countDescendants(child)},0)}
   function visibleChildren(node){return node.id===rootId?node.children.filter(function(id){return enabled.has(id)}):expanded.has(node.id)?node.children:[]}
@@ -283,10 +366,10 @@
   function visibleWeight(id){var node=nodes.get(id),children=visibleChildren(node);return children.length?children.reduce(function(sum,child){return sum+visibleWeight(child)},0):1}
   function edgePath(a,b){var dx=b.x-a.x,dy=b.y-a.y;return 'M '+a.x+' '+a.y+' C '+(a.x+dx*.42)+' '+(a.y+dy*.08)+' '+(b.x-dx*.28)+' '+(b.y-dy*.18)+' '+b.x+' '+b.y}
   function nodeMarkup(node,pos){
-    if(node.id===rootId)return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate(0 0)"><circle class="node-halo" r="68" fill="#6ce4a2"/><circle class="node-core" r="46" fill="#1b6948"/><circle r="30" fill="none" stroke="#9cf4bd" stroke-width="1" opacity=".6"/><text class="root-title" y="-5">MICRO</text><text class="root-title" y="17">LIFE TREE</text><text class="root-subtitle" y="69">click a branch to explore</text></g>';
+    if(node.id===rootId)return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate(0 0)"><circle class="node-halo" r="68" fill="#6ce4a2"/><circle class="node-core" r="46" fill="#1b6948"/><circle r="30" fill="none" stroke="#9cf4bd" stroke-width="1" opacity=".6"/><text class="root-title" y="-5">DOMAIN</text><text class="root-title" y="17">BACTERIA</text><text class="root-subtitle" y="69">click a branch to explore</text></g>';
     var children=node.children.length,open=expanded.has(node.id),leaf=node.kind==='organism',r=leaf?13:children?11:8,label=node.label.length>36?node.label.slice(0,34)+'…':node.label;
     var right=pos.x>=0,anchor=right?'start':'end',textX=right?23:-23;
-    return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate('+pos.x.toFixed(1)+' '+pos.y.toFixed(1)+')" tabindex="0" role="button" aria-label="'+esc(node.label)+(children?' — '+(open?'collapse':'expand')+' '+children+' branches':' — view details')+'"><title>'+esc(node.label)+'</title><rect x="'+(right?17:-257)+'" y="-23" width="240" height="43" rx="6" fill="transparent"/><circle class="node-halo" r="'+(r+13)+'" fill="'+node.color+'"/><circle class="node-core" r="'+r+'" fill="'+(leaf?'#3b3925':open?'#226647':'#142c23')+'" stroke="'+node.color+'"/>'+(leaf?'<circle r="'+(r+5)+'" fill="none" stroke="'+node.color+'" stroke-width="1.4" opacity=".75"/>':'')+(children&&!open?'<text class="node-count" y="3.5">'+children+'</text>':'')+'<text class="node-text" x="'+textX+'" y="-2" text-anchor="'+anchor+'">'+esc(label)+'</text><text class="node-subtext" x="'+textX+'" y="14" text-anchor="'+anchor+'">'+esc(leaf?(node.gramId||'organism'):(children?(open?'open · '+children+' next':children+' inside'):'step'))+'</text></g>';
+    return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate('+pos.x.toFixed(1)+' '+pos.y.toFixed(1)+')" tabindex="0" role="button" aria-label="'+esc(node.label)+(children?' — '+(open?'collapse':'expand')+' '+node.organismCount+' organisms':' — view organism details')+'"><title>'+esc(node.label)+'</title><rect x="'+(right?17:-257)+'" y="-23" width="240" height="43" rx="6" fill="transparent"/><circle class="node-halo" r="'+(r+13)+'" fill="'+node.color+'"/><circle class="node-core" r="'+r+'" fill="'+(leaf?'#3b3925':open?'#226647':'#142c23')+'" stroke="'+node.color+'"/>'+(leaf?'<circle r="'+(r+5)+'" fill="none" stroke="'+node.color+'" stroke-width="1.4" opacity=".75"/>':'')+(children&&!open?'<text class="node-count" y="3.5">'+node.organismCount+'</text>':'')+'<text class="node-text" x="'+textX+'" y="-2" text-anchor="'+anchor+'">'+esc(label)+'</text><text class="node-subtext" x="'+textX+'" y="14" text-anchor="'+anchor+'">'+esc(leaf?(node.gramId||node.rank):node.rank+' · '+node.organismCount+' organisms')+'</text></g>';
   }
   function render(){
     if(!nodes.has(rootId))return;
@@ -294,11 +377,10 @@
     var edgeHtml='',nodeHtml='';
     nodes.forEach(function(node){
       var pos=positions.get(node.id);if(!pos)return;
-      if(node.parent&&positions.has(node.parent)&&!node.hiddenLine){
+      if(node.parent&&positions.has(node.parent)){
         var parent=positions.get(node.parent),active=selectedId===node.id||selectedId===node.parent;
         edgeHtml+='<path class="tree-edge'+(active?' active':'')+'" d="'+edgePath(parent,pos)+'" stroke="'+node.color+'" style="color:'+node.color+'"/>';
       }
-      node.links.forEach(function(link){var target=positions.get(link.to);if(target&&node.id<link.to)edgeHtml+='<path class="tree-edge alt" d="'+edgePath(pos,target)+'"/>'});
       nodeHtml+=nodeMarkup(node,pos);
     });
     edgesEl.innerHTML=edgeHtml;nodesEl.innerHTML=nodeHtml;
@@ -308,8 +390,8 @@
     document.getElementById('branchFilters').querySelectorAll('[data-filter]').forEach(function(el){el.classList.toggle('active',enabled.has(el.dataset.filter));el.setAttribute('aria-pressed',enabled.has(el.dataset.filter)?'true':'false')});
   }
   function renderFilters(){
-    var html=nodes.get(rootId).children.map(function(id){var node=nodes.get(id),leafCount=Array.from(nodes.values()).filter(function(item){return item.chartId===node.chartId&&item.kind==='organism'}).length;return '<button type="button" class="branch-btn '+(enabled.has(id)?'active':'')+'" data-filter="'+esc(id)+'" aria-pressed="'+(enabled.has(id)?'true':'false')+'"><span class="branch-swatch" style="background:'+node.color+';color:'+node.color+'"></span>'+esc(node.chartTitle||node.label)+'<small>'+leafCount+' organisms</small></button>'}).join('');
-    document.getElementById('branchFilters').innerHTML=html||'<p class="branch-tip">No chart branches found.</p>';
+    var html=nodes.get(rootId).children.map(function(id){var node=nodes.get(id);return '<button type="button" class="branch-btn '+(enabled.has(id)?'active':'')+'" data-filter="'+esc(id)+'" aria-pressed="'+(enabled.has(id)?'true':'false')+'"><span class="branch-swatch" style="background:'+node.color+';color:'+node.color+'"></span>'+esc(node.label)+'<small>'+node.organismCount+' organisms</small></button>'}).join('');
+    document.getElementById('branchFilters').innerHTML=html||'<p class="branch-tip">No bacterial organisms found in your Hub charts.</p>';
   }
   function applyView(){viewport.setAttribute('transform','translate('+view.x.toFixed(1)+' '+view.y.toFixed(1)+') scale('+view.scale.toFixed(3)+')')}
   function fitView(){
@@ -338,17 +420,20 @@
   }
   function showDetails(id){
     var node=nodes.get(id),panel=document.getElementById('details');if(!node){panel.classList.remove('open');return}
-    var kind=node.kind==='organism'?'Organism':node.kind==='root'?'Overview':node.kind==='branch'?'Major branch':'Identification step';
-    var crumbs=node.path.slice(1).map(function(part){return '<li>'+esc(clean(part))+'</li>'}).join('');
-    var image=NodeImages(node);
-    var links=node.links.map(function(link){var other=nodes.get(link.to);return other?'<button class="detail-link" data-jump="'+esc(other.id)+'" type="button">↗ '+esc(other.label)+(link.label?' · '+esc(link.label):'')+'</button>':''}).join('');
+    var kind=node.kind==='organism'?'Organism':node.rank||'Taxon',ancestors=[],cursor=node;
+    while(cursor){ancestors.unshift(cursor);cursor=cursor.parent&&nodes.get(cursor.parent)}
+    var taxonomy=ancestors.map(function(item){return '<li><strong>'+esc(item.rank||'Domain')+':</strong> '+esc(item.label)+'</li>'}).join('');
+    var routes=(node.routes||[]).map(function(route){
+      return '<div class="detail-route"><strong>'+esc(route.chart)+'</strong><ol class="path-list">'+route.steps.map(function(step){return '<li>'+esc(step)+'</li>'}).join('')+'</ol></div>';
+    }).join('');
+    var image=node.kind==='organism'?NodeImages(node):'';
     var children=node.children.slice(0,12).map(function(child){var other=nodes.get(child);return '<button class="detail-link" data-jump="'+esc(child)+'" type="button">↗ '+esc(other.label)+'</button>'}).join('');
-    panel.innerHTML='<button class="close" type="button" id="closeDetails" aria-label="Close details">×</button><span class="detail-kind">'+kind+'</span><h2>'+esc(node.label)+'</h2><div class="detail-description">'+esc(node.chartTitle||'Explore the Microbiology Hub graph')+(node.gramId?' · Gram ID: '+esc(node.gramId):'')+(node.sticker?' · '+esc(node.sticker):'')+'</div>'+(crumbs?'<div class="detail-section"><h3>Identification path</h3><ol class="path-list">'+crumbs+'</ol></div>':'')+(node.notes?'<div class="detail-section"><h3>Hub note</h3><div class="detail-note">'+esc(node.notes)+'</div></div>':'')+(image?'<div class="detail-section"><h3>Hub images</h3><div class="detail-images">'+image+'</div></div>':'')+(children?'<div class="detail-section"><h3>Next branches'+(node.children.length>12?' · '+node.children.length+' total':'')+'</h3>'+children+'</div>':'')+(links?'<div class="detail-section"><h3>Alternate connections</h3>'+links+'</div>':'')+'<div class="detail-section"><a class="detail-link" href="../Hubs/Microbiology_hub.html#charts" target="_blank" rel="noopener">Edit this graph in the Hub ↗</a></div>';
+    panel.innerHTML='<button class="close" type="button" id="closeDetails" aria-label="Close details">×</button><span class="detail-kind">'+esc(kind)+'</span><h2>'+esc(node.label)+'</h2><div class="detail-description">'+(node.kind==='organism'?esc(node.chartTitle||'From your Hub flowcharts')+(node.gramId?' · Gram ID: '+esc(node.gramId):''):node.organismCount+' Hub organism'+(node.organismCount===1?'':'s')+' in this branch')+'</div><div class="detail-section"><h3>Taxonomy</h3><ol class="path-list">'+taxonomy+'</ol></div>'+(routes?'<div class="detail-section"><h3>Identification tests from Hub</h3>'+routes+'</div>':'')+(node.notes?'<div class="detail-section"><h3>Hub note</h3><div class="detail-note">'+esc(node.notes)+'</div></div>':'')+(image?'<div class="detail-section"><h3>Culture plate and Gram stain</h3><div class="detail-images">'+image+'</div></div>':'')+(children?'<div class="detail-section"><h3>Next taxa'+(node.children.length>12?' · '+node.children.length+' total':'')+'</h3>'+children+'</div>':'');
     panel.classList.add('open');
   }
   function NodeImages(node){
     var record=node.images||{},agar=safeImage(record.media||record.image),gram=safeImage(record.gram||record.gramImage);
-    return (agar?'<figure class="detail-image agar"><img src="'+esc(agar)+'" alt="'+esc(node.label)+' agar image"><figcaption>Agar</figcaption></figure>':'')+(gram?'<figure class="detail-image gram"><img src="'+esc(gram)+'" alt="'+esc(node.label)+' Gram stain image"><figcaption>Gram stain</figcaption></figure>':'');
+    return '<figure class="detail-image agar">'+(agar?'<img src="'+esc(agar)+'" alt="'+esc(node.label)+' culture plate image">':'<div class="image-placeholder">No culture plate image saved</div>')+'<figcaption>Culture plate</figcaption></figure><figure class="detail-image gram">'+(gram?'<img src="'+esc(gram)+'" alt="'+esc(node.label)+' Gram stain image">':'<div class="image-placeholder">No Gram stain image saved</div>')+'<figcaption>Gram stain</figcaption></figure>';
   }
   function reveal(id){
     var node=nodes.get(id);if(!node)return;
@@ -363,7 +448,7 @@
     var input=document.getElementById('search'),query=input.value.trim().toLowerCase(),box=document.getElementById('searchResults');
     if(!query){box.classList.remove('open');input.setAttribute('aria-expanded','false');return}
     var found=Array.from(nodes.values()).filter(function(node){return node.id!==rootId&&(node.label.toLowerCase().includes(query)||node.gramId&&node.gramId.toLowerCase().includes(query))}).slice(0,12);
-    box.innerHTML=found.length?found.map(function(node){return '<button class="search-result" role="option" type="button" data-jump="'+esc(node.id)+'">'+esc(node.label)+'<small>'+esc(node.chartTitle||'')+' · '+esc(node.kind)+'</small></button>'}).join(''):'<div class="search-empty">No matching Hub box found.</div>';
+    box.innerHTML=found.length?found.map(function(node){return '<button class="search-result" role="option" type="button" data-jump="'+esc(node.id)+'">'+esc(node.label)+'<small>'+esc(node.rank||'Organism')+(node.kind==='organism'?' · '+esc(node.chartTitle||'Hub flowchart'):' · '+node.organismCount+' organisms')+'</small></button>'}).join(''):'<div class="search-empty">No matching bacterial organism or taxon found.</div>';
     box.classList.add('open');input.setAttribute('aria-expanded','true');
   }
   svg.addEventListener('click',function(event){var target=event.target.closest('[data-node-id]');if(target)select(target.getAttribute('data-node-id'),true)});
@@ -405,7 +490,7 @@
       latestData=data;latestTime=importedAt;sourceName='Imported Hub graph';
       document.getElementById('emptyState').classList.remove('show');
       buildGraph(data);renderFilters();render();fitView();hasView=true;
-      setSource('Imported Hub graph · '+(nodes.size-1)+' boxes','live');notify('Graph imported. Your Hub draft was not changed.');
+      setSource('Imported Hub graph · '+organismCount+' bacteria','live');notify('Graph imported. Your Hub draft was not changed.');
     }catch(error){notify('Import failed: '+error.message)}
     this.value='';
   });
@@ -413,7 +498,7 @@
     var draft=localHub();if(!draft||draft.time<=latestTime)return;
     latestData=draft.data;latestTime=draft.time;sourceName=draft.name;
     buildGraph(draft.data);render();fitView();
-    setSource('Local Hub draft · '+(nodes.size-1)+' boxes','live');
+    setSource('Local Hub draft · '+organismCount+' bacteria','live');
     notify('Tree updated from your Hub edits.');
   }
   window.addEventListener('storage',function(event){if(event.key===HUB_STORAGE)acceptNewLocalDraft()});
