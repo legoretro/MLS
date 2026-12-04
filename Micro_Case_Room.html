@@ -315,7 +315,7 @@
   function fitView(){
     if(!positions.size)return;
     var rect=stage.getBoundingClientRect(),values=Array.from(positions.values()),minX=Math.min.apply(null,values.map(function(p){return p.x})),maxX=Math.max.apply(null,values.map(function(p){return p.x})),minY=Math.min.apply(null,values.map(function(p){return p.y})),maxY=Math.max.apply(null,values.map(function(p){return p.y}));
-    var reserveLeft=rect.width>850?330:40,reserveRight=rect.width>850?220:40,availableW=Math.max(280,rect.width-reserveLeft-reserveRight),availableH=Math.max(240,rect.height-130);
+    var reserveLeft=rect.width>850?330:40,reserveRight=rect.width>850?(selectedId?390:80):40,availableW=Math.max(280,rect.width-reserveLeft-reserveRight),availableH=Math.max(240,rect.height-130);
     view.scale=Math.max(.32,Math.min(1.15,Math.min(availableW/(maxX-minX+300),availableH/(maxY-minY+180))));
     view.x=reserveLeft+availableW/2-(minX+maxX)/2*view.scale;view.y=rect.height/2-(minY+maxY)/2*view.scale;
     applyView();
