@@ -151,7 +151,7 @@
       <div class="source-tools"><button type="button" id="downloadGraph">Download graph</button><button type="button" id="importGraph">Import graph</button></div>
     </section>
     <section class="floating branches" aria-label="Bacterial phyla">
-      <h2>Kingdoms in your Hub</h2>
+      <h2>Lineages in your Hub</h2>
       <div id="branchFilters"></div>
       <div class="branch-tip">Select a taxon to open it. Select an organism for its Hub workup and images.</div>
     </section>
@@ -252,6 +252,7 @@
     if(/new branch|add species|placeholder|^yeast seen$/i.test(label))return false;
     if(/yeast|fung|mold/i.test(tag)||/^(Candida|Cryptococcus|Aspergillus)\b/i.test(label))return false;
     if(/^(HACEK organisms|Mixed enteric flora|Fusobacterium and spirochetes|Staph coagulase negative|Viridans group Streptococcus|Mycobacteria|Enterobacterales)$/i.test(label))return true;
+    if(/^(Bile|Lactose|Mucoid|Pigment|Catalase|Oxidase|Indole|Alpha|Beta|StrepPro|PYR|CTA|Staph latex|Yeast|Gram[- ])\b/i.test(label))return false;
     if(/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe|Special|Flora)\b/i.test(tag))return true;
     if(/^E\.\s*coli\b/i.test(label))return true;
     if(/^[A-Z][a-z]+\s+(?:[a-z][a-z0-9.-]*|sp\.?|spp\.?|species)\b/.test(label))return true;
@@ -266,7 +267,11 @@
         if(paths.some(function(other){return other!==path&&other.indexOf(path+' > ')===0}))return;
         var steps=parts(path),raw=steps[steps.length-1],label=sourceNameFor(raw);
         if(!organismCandidate(raw,path,chart))return;
-        var key=label.toLowerCase().replace(/\s+/g,' '),images=(chart.organismImages&&chart.organismImages[path])||{},note=chart.nodeNotes&&chart.nodeNotes[path],record=found.get(key);
+        var key=label.toLowerCase().replace(/\s+/g,' '),imageMap=chart.organismImages||chart.images||{},images=imageMap[path]||{},note=chart.nodeNotes&&chart.nodeNotes[path],record=found.get(key);
+        if(!images.media&&!images.gram){
+          var savedImage=Object.entries(imageMap).find(function(item){return sourceNameFor(parts(item[0]).slice(-1)[0])===label&&(item[1].media||item[1].gram)});
+          if(savedImage)images=savedImage[1];
+        }
         if(!record){
           record={label:label,raw:raw,gramId:badge(raw),genus:genusFor(label),images:{},notes:[],routes:[],chartTitles:[],sourceCharts:[]};
           found.set(key,record);
@@ -290,9 +295,9 @@
   function lineageFor(entry){
     if(!entry.genus)return ['Unplaced bacterial groups'];
     if(Object.prototype.hasOwnProperty.call(TAXON_SEED,entry.genus))return TAXON_SEED[entry.genus];
-    if(Object.prototype.hasOwnProperty.call(taxonomyCache,entry.genus))return taxonomyCache[entry.genus]||((entry.sourceCharts.some(function(id){return id==='flow_gram_positive'||id==='flow_gram_negative'})||/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId))?['Unplaced bacterial groups']:null);
+    if(Object.prototype.hasOwnProperty.call(taxonomyCache,entry.genus))return taxonomyCache[entry.genus]||(/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId)?['Unplaced bacterial groups']:null);
     pendingTaxa.add(entry.genus);
-    return entry.sourceCharts.some(function(id){return id==='flow_gram_positive'||id==='flow_gram_negative'})||/^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId)?['Placement pending']:null;
+    return /^(GPC|GPR|GNR|GNDC|GNCB|AFB|Anaerobe)\b/i.test(entry.gramId)?['Placement pending']:null;
   }
   function countOrganisms(id){var node=nodes.get(id);return node.kind==='organism'?1:node.children.reduce(function(sum,child){return sum+countOrganisms(child)},0)}
   function buildGraph(data){
@@ -309,7 +314,7 @@
         if(!nodes.has(id)){
           var depth=path.length,top=path[1]||path[0],colorIndex=Math.abs(Array.from(top).reduce(function(n,ch){return n+ch.charCodeAt(0)},0))%COLORS.length;
           color=chartColor(colorIndex);
-          nodes.set(id,{id:id,label:name,rank:ranks[index]||'Group',parent:parent,children:[],depth:depth,color:color,kind:'taxon',path:path.slice(),links:[]});
+          nodes.set(id,{id:id,label:name,rank:/^(Placement pending|Unplaced bacterial groups)$/.test(name)?'Unplaced':ranks[index]||'Group',parent:parent,children:[],depth:depth,color:color,kind:'taxon',path:path.slice(),links:[]});
           nodes.get(parent).children.push(id);
         }
         parent=id;color=nodes.get(id).color;
