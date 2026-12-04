@@ -65,6 +65,9 @@
     .source-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#f5bd70;box-shadow:0 0 9px #f5bd70}
     .source-dot.live{background:#5fe49a;box-shadow:0 0 9px #5fe49a}
     .source-dot.error{background:#ed8d8d;box-shadow:0 0 9px #ed8d8d}
+    .source-tools{display:flex;gap:7px;margin-top:10px}
+    .source-tools button{flex:1;min-height:28px;background:#1a3b2a;border:1px solid #3b6a4d;border-radius:8px;color:#d5eedb;font-size:10px;font-weight:800}
+    .source-tools button:hover{background:#285b3c}
     .branches{left:18px;bottom:18px;width:min(310px,calc(100vw - 36px));padding:12px}
     .branches h2{margin:1px 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:#b1cbb9}
     .branch-btn{width:100%;display:flex;align-items:center;gap:9px;padding:8px;border:1px solid transparent;border-radius:9px;color:var(--text);background:transparent;text-align:left;font-weight:700}
@@ -142,6 +145,7 @@
       <h1>Interactive Micro Life Tree</h1>
       <p>Open branches to follow the organism identification paths you created in the Microbiology Hub.</p>
       <div class="source"><span class="source-dot" id="sourceDot"></span><span id="sourceLabel">Connecting to Microbiology Hub…</span></div>
+      <div class="source-tools"><button type="button" id="downloadGraph">Download graph</button><button type="button" id="importGraph">Import graph</button></div>
     </section>
     <section class="floating branches" aria-label="Graph branches">
       <h2>Branches</h2>
@@ -154,7 +158,8 @@
       <button class="btn icon" id="zoomOut" type="button" aria-label="Zoom out">−</button>
       <button class="btn icon" id="resetView" type="button" aria-label="Reset view">⌂</button>
     </div>
-    <div class="empty-state" id="emptyState"><div class="empty-card"><div class="eyebrow">Graph unavailable</div><h2>Open your Hub graph first</h2><p id="emptyMessage">The saved Microbiology Hub graph could not be loaded yet.</p><button class="btn primary" type="button" id="retryBtn">Try again</button><a class="btn" href="../Hubs/Microbiology_hub.html#charts" target="_blank" rel="noopener">Open Microbiology Hub ↗</a></div></div>
+    <div class="empty-state" id="emptyState"><div class="empty-card"><div class="eyebrow">Graph unavailable</div><h2>Open your Hub graph first</h2><p id="emptyMessage">The saved Microbiology Hub graph could not be loaded yet.</p><button class="btn primary" type="button" id="retryBtn">Try again</button><button class="btn" type="button" id="emptyImportBtn">Import graph file</button><a class="btn" href="../Hubs/Microbiology_hub.html#charts" target="_blank" rel="noopener">Open Microbiology Hub ↗</a></div></div>
+    <input id="graphFile" type="file" accept=".json,application/json" hidden>
     <div class="status-toast" id="toast" role="status"></div>
   </main>
 </div>
@@ -162,12 +167,13 @@
 (function(){
   'use strict';
   var HUB_STORAGE='microbiology-hub-edits-v1';
+  var IMPORT_STORAGE='micro-life-tree-import-v1';
   var HUB_URL='https://fjrdlasmdhqjqqlvuxwj.supabase.co';
   var HUB_KEY='sb_publishable_UnXRXK6It0PKVmZmixYZeg_WDx9frO2';
   var HUB_ROW='microbiology_hub';
   var COLORS=['#7ebdec','#ef94bf','#80dcaa','#f5c77d','#b8a2ef'];
   var PREFERRED=['flow_gram_positive','flow_gram_negative','flow_others'];
-  var nodes=new Map(),rootId='tree:root',expanded=new Set([rootId]),enabled=new Set(),selectedId=null,sourceName='',latestData=null,positions=new Map();
+  var nodes=new Map(),rootId='tree:root',expanded=new Set([rootId]),enabled=new Set(),selectedId=null,sourceName='',latestData=null,latestTime=0,positions=new Map();
   var view={x:0,y:0,scale:1},drag=null,hasView=false,toastTimer=0;
   var stage=document.getElementById('stage'),svg=document.getElementById('tree'),viewport=document.getElementById('viewport');
   var edgesEl=document.getElementById('edges'),nodesEl=document.getElementById('nodes'),ringsEl=document.getElementById('rings');
@@ -182,6 +188,9 @@
   function localHub(){
     try{var raw=localStorage.getItem(HUB_STORAGE);if(!raw)return null;var value=JSON.parse(raw);return value&&value.data&&Array.isArray(value.data.simpleCharts)?{data:value.data,time:Number(value.data.updatedAt||value.savedAt||0),name:'Local Hub draft'}:null}catch(error){return null}
   }
+  function importedHub(){
+    try{var raw=localStorage.getItem(IMPORT_STORAGE);if(!raw)return null;var value=JSON.parse(raw);return value&&value.data&&Array.isArray(value.data.simpleCharts)?{data:value.data,time:Number(value.importedAt||0),name:'Imported Hub graph'}:null}catch(error){return null}
+  }
   async function remoteHub(){
     var controller=new AbortController(),timeout=setTimeout(function(){controller.abort()},12000);
     try{
@@ -195,20 +204,20 @@
   }
   async function loadHub(){
     setSource('Checking Hub graph…','');
-    var local=localHub(),remote=null,remoteError=null;
+    var local=localHub(),imported=importedHub(),remote=null,remoteError=null;
     try{remote=await remoteHub()}catch(error){remoteError=error}
-    var chosen=local&&remote?(local.time>remote.time?local:remote):(local||remote);
+    var chosen=[local,imported,remote].filter(Boolean).sort(function(a,b){return b.time-a.time})[0];
     if(!chosen){
       setSource('Hub graph unavailable','error');
       document.getElementById('emptyState').classList.add('show');
-      document.getElementById('emptyMessage').textContent=remoteError?'The online graph could not be reached, and this browser has no saved Hub draft. Open the Hub in this browser, then try again.':'No saved Hub graph was found. Open the Microbiology Hub, save the graph, then return here.';
+      document.getElementById('emptyMessage').textContent=remoteError?'The online graph could not be reached, and this browser has no Hub draft. Open the Hub here or import a graph file.':'No saved Hub graph was found. Open the Microbiology Hub or import a graph file.';
       return;
     }
     document.getElementById('emptyState').classList.remove('show');
-    latestData=chosen.data;sourceName=chosen.name;
+    latestData=chosen.data;latestTime=chosen.time;sourceName=chosen.name;
     buildGraph(chosen.data);
     setSource(chosen.name+' · '+(nodes.size-1)+' boxes',remoteError?'':'live');
-    if(remoteError&&local)notify('Showing the Hub draft saved in this browser.');
+    if(remoteError&&chosen)notify('Showing the graph saved in this browser.');
     renderFilters();render();
     if(!hasView){fitView();hasView=true}
     else applyView();
@@ -277,7 +286,7 @@
     if(node.id===rootId)return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate(0 0)"><circle class="node-halo" r="68" fill="#6ce4a2"/><circle class="node-core" r="46" fill="#1b6948"/><circle r="30" fill="none" stroke="#9cf4bd" stroke-width="1" opacity=".6"/><text class="root-title" y="-5">MICRO</text><text class="root-title" y="17">LIFE TREE</text><text class="root-subtitle" y="69">click a branch to explore</text></g>';
     var children=node.children.length,open=expanded.has(node.id),leaf=node.kind==='organism',r=leaf?13:children?11:8,label=node.label.length>36?node.label.slice(0,34)+'…':node.label;
     var right=pos.x>=0,anchor=right?'start':'end',textX=right?23:-23;
-    return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate('+pos.x.toFixed(1)+' '+pos.y.toFixed(1)+')" tabindex="0" role="button" aria-label="'+esc(node.label)+(children?' — '+(open?'collapse':'expand')+' '+children+' branches':' — view details')+'"><title>'+esc(node.label)+'</title><circle class="node-halo" r="'+(r+13)+'" fill="'+node.color+'"/><circle class="node-core" r="'+r+'" fill="'+(leaf?'#3b3925':open?'#226647':'#142c23')+'" stroke="'+node.color+'"/>'+(leaf?'<circle r="'+(r+5)+'" fill="none" stroke="'+node.color+'" stroke-width="1.4" opacity=".75"/>':'')+(children&&!open?'<text class="node-count" y="3.5">'+children+'</text>':'')+'<text class="node-text" x="'+textX+'" y="-2" text-anchor="'+anchor+'">'+esc(label)+'</text><text class="node-subtext" x="'+textX+'" y="14" text-anchor="'+anchor+'">'+esc(leaf?(node.gramId||'organism'):(children?(open?'open · '+children+' next':children+' inside'):'step'))+'</text></g>';
+    return '<g class="tree-node '+(selectedId===node.id?'selected':'')+'" data-node-id="'+esc(node.id)+'" transform="translate('+pos.x.toFixed(1)+' '+pos.y.toFixed(1)+')" tabindex="0" role="button" aria-label="'+esc(node.label)+(children?' — '+(open?'collapse':'expand')+' '+children+' branches':' — view details')+'"><title>'+esc(node.label)+'</title><rect x="'+(right?17:-257)+'" y="-23" width="240" height="43" rx="6" fill="transparent"/><circle class="node-halo" r="'+(r+13)+'" fill="'+node.color+'"/><circle class="node-core" r="'+r+'" fill="'+(leaf?'#3b3925':open?'#226647':'#142c23')+'" stroke="'+node.color+'"/>'+(leaf?'<circle r="'+(r+5)+'" fill="none" stroke="'+node.color+'" stroke-width="1.4" opacity=".75"/>':'')+(children&&!open?'<text class="node-count" y="3.5">'+children+'</text>':'')+'<text class="node-text" x="'+textX+'" y="-2" text-anchor="'+anchor+'">'+esc(label)+'</text><text class="node-subtext" x="'+textX+'" y="14" text-anchor="'+anchor+'">'+esc(leaf?(node.gramId||'organism'):(children?(open?'open · '+children+' next':children+' inside'):'step'))+'</text></g>';
   }
   function render(){
     if(!nodes.has(rootId))return;
@@ -323,8 +332,9 @@
   }
   function select(id,openBranch){
     var node=nodes.get(id);if(!node)return;
-    if(openBranch&&node.children.length){if(expanded.has(id))expanded.delete(id);else expanded.add(id)}
-    selectedId=id;render();showDetails(id);
+    var changed=!!(openBranch&&node.children.length);
+    if(changed){if(expanded.has(id))expanded.delete(id);else expanded.add(id)}
+    selectedId=id;render();if(changed)fitView();showDetails(id);
   }
   function showDetails(id){
     var node=nodes.get(id),panel=document.getElementById('details');if(!node){panel.classList.remove('open');return}
@@ -375,6 +385,39 @@
   document.getElementById('zoomIn').addEventListener('click',function(){zoom(1.2)});
   document.getElementById('zoomOut').addEventListener('click',function(){zoom(.83)});
   document.getElementById('resetView').addEventListener('click',function(){expanded=new Set([rootId]);selectedId=null;document.getElementById('details').classList.remove('open');render();fitView()});
+  document.getElementById('downloadGraph').addEventListener('click',function(){
+    if(!latestData){notify('Load or import a Hub graph first.');return}
+    var snapshot={format:'micro-life-tree-hub-graph',exportedAt:new Date().toISOString(),data:{simpleCharts:latestData.simpleCharts,updatedAt:latestData.updatedAt||Date.now()}};
+    var url=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}));
+    var anchor=document.createElement('a');anchor.href=url;anchor.download='micro-life-tree-graph-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000);
+  });
+  function openImport(){document.getElementById('graphFile').click()}
+  document.getElementById('importGraph').addEventListener('click',openImport);
+  document.getElementById('emptyImportBtn').addEventListener('click',openImport);
+  document.getElementById('graphFile').addEventListener('change',async function(){
+    var file=this.files&&this.files[0];if(!file)return;
+    try{
+      if(file.size>25*1024*1024)throw new Error('Graph file is larger than 25 MB');
+      var value=JSON.parse(await file.text()),data=value.data&&Array.isArray(value.data.simpleCharts)?value.data:value;
+      if(!data||!Array.isArray(data.simpleCharts)||!data.simpleCharts.some(function(chart){return chart&&Array.isArray(chart.paths)&&chart.paths.length}))throw new Error('This file does not contain a Hub graph');
+      var importedAt=Date.now();
+      localStorage.setItem(IMPORT_STORAGE,JSON.stringify({importedAt:importedAt,data:data}));
+      latestData=data;latestTime=importedAt;sourceName='Imported Hub graph';
+      document.getElementById('emptyState').classList.remove('show');
+      buildGraph(data);renderFilters();render();fitView();hasView=true;
+      setSource('Imported Hub graph · '+(nodes.size-1)+' boxes','live');notify('Graph imported. Your Hub draft was not changed.');
+    }catch(error){notify('Import failed: '+error.message)}
+    this.value='';
+  });
+  function acceptNewLocalDraft(){
+    var draft=localHub();if(!draft||draft.time<=latestTime)return;
+    latestData=draft.data;latestTime=draft.time;sourceName=draft.name;
+    buildGraph(draft.data);render();fitView();
+    setSource('Local Hub draft · '+(nodes.size-1)+' boxes','live');
+    notify('Tree updated from your Hub edits.');
+  }
+  window.addEventListener('storage',function(event){if(event.key===HUB_STORAGE)acceptNewLocalDraft()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)acceptNewLocalDraft()});
   window.addEventListener('resize',function(){if(nodes.size)fitView()});
   loadHub();
 })();
