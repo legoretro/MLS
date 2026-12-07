@@ -172,8 +172,8 @@
   var HUB_STORAGE='microbiology-hub-edits-v1';
   var IMPORT_STORAGE='micro-life-tree-import-v1';
   var IMAGE_BACKUP_STORAGE='microbiology-organism-images-v1';
-  var HUB_URL='https://fjrdlasmdhqjqqlvuxwj.supabase.co';
-  var HUB_KEY='sb_publishable_UnXRXK6It0PKVmZmixYZeg_WDx9frO2';
+  var HUB_URL='https://rbdvjwipedbxfbedjgoa.supabase.co';
+  var HUB_KEY='sb_publishable_e3UiqUFcxxlaNxodRzNkiA_MK15dTr5';
   var HUB_ROW='microbiology_hub';
   var COLORS=['#7ebdec','#ef94bf','#80dcaa','#f5c77d','#b8a2ef'];
   var PREFERRED=['flow_gram_positive','flow_gram_negative','flow_others'];
@@ -202,7 +202,7 @@
   async function remoteHub(){
     var controller=new AbortController(),timeout=setTimeout(function(){controller.abort()},12000);
     try{
-      var url=HUB_URL+'/rest/v1/mls_blood_bank?id=eq.'+encodeURIComponent(HUB_ROW)+'&select=data,updated_at';
+      var url=HUB_URL+'/rest/v1/microbiology_hub_docs?id=eq.'+encodeURIComponent(HUB_ROW)+'&select=data,updated_at';
       var response=await fetch(url,{headers:{apikey:HUB_KEY,Authorization:'Bearer '+HUB_KEY},signal:controller.signal,cache:'no-store'});
       if(!response.ok)throw new Error('Online graph returned '+response.status);
       var rows=await response.json(),row=rows&&rows[0];
