@@ -146,7 +146,7 @@
     <section class="floating intro">
       <div class="eyebrow">Domain Bacteria</div>
       <h1>Interactive Micro Life Tree</h1>
-      <p>Explore the bacteria on your Hub flowcharts by phylum, class, order, family, and genus. Tests and images appear when you select an organism.</p>
+      <p>Explore the bacteria on your Hub flowcharts by family and genus. Tests and images appear when you select an organism.</p>
       <div class="source"><span class="source-dot" id="sourceDot"></span><span id="sourceLabel">Connecting to Microbiology Hub…</span></div>
       <div class="source-tools"><button type="button" id="downloadGraph">Download graph</button><button type="button" id="importGraph">Import graph</button></div>
     </section>
@@ -268,9 +268,12 @@
         var steps=parts(path),raw=steps[steps.length-1],label=sourceNameFor(raw);
         if(!organismCandidate(raw,path,chart))return;
         var key=label.toLowerCase().replace(/\s+/g,' '),imageMap=chart.organismImages||chart.images||{},images=imageMap[path]||{},note=chart.nodeNotes&&chart.nodeNotes[path],record=found.get(key);
-        if(!images.media&&!images.gram){
-          var savedImage=Object.entries(imageMap).find(function(item){return sourceNameFor(parts(item[0]).slice(-1)[0])===label&&(item[1].media||item[1].gram)});
-          if(savedImage)images=savedImage[1];
+        if(!images.media||!images.gram){
+          Object.entries(imageMap).forEach(function(item){
+            if(sourceNameFor(parts(item[0]).slice(-1)[0])!==label)return;
+            if(!images.media)images.media=item[1].media||item[1].image||'';
+            if(!images.gram)images.gram=item[1].gram||item[1].gramImage||'';
+          });
         }
         if(!record){
           record={label:label,raw:raw,gramId:badge(raw),genus:genusFor(label),images:{},notes:[],routes:[],chartTitles:[],sourceCharts:[]};
@@ -308,6 +311,7 @@
       var lineage=lineageFor(entry);if(!lineage)return;
       var ranks=['Kingdom','Phylum','Class','Order','Family','Genus'],parent=rootId,path=[],color='#8ce0ad';
       lineage.forEach(function(name,index){
+        if(lineage.length>=5&&index<4)return;
         if(!name||name.toLowerCase()===entry.label.toLowerCase())return;
         path.push(name);
         var id='taxon:'+path.join('|');
@@ -427,13 +431,13 @@
     var node=nodes.get(id),panel=document.getElementById('details');if(!node){panel.classList.remove('open');return}
     var kind=node.kind==='organism'?'Organism':node.rank||'Taxon',ancestors=[],cursor=node;
     while(cursor){ancestors.unshift(cursor);cursor=cursor.parent&&nodes.get(cursor.parent)}
-    var taxonomy=ancestors.map(function(item){return '<li><strong>'+esc(item.rank||'Domain')+':</strong> '+esc(item.label)+'</li>'}).join('');
+    var taxonomy=ancestors.filter(function(item){return ['Domain','Family','Genus','Organism','Unplaced'].indexOf(item.rank||'Domain')>=0}).map(function(item){return '<li><strong>'+esc(item.rank||'Domain')+':</strong> '+esc(item.label)+'</li>'}).join('');
     var routes=(node.routes||[]).map(function(route){
       return '<div class="detail-route"><strong>'+esc(route.chart)+'</strong><ol class="path-list">'+route.steps.map(function(step){return '<li>'+esc(step)+'</li>'}).join('')+'</ol></div>';
     }).join('');
     var image=node.kind==='organism'?NodeImages(node):'';
     var children=node.children.slice(0,12).map(function(child){var other=nodes.get(child);return '<button class="detail-link" data-jump="'+esc(child)+'" type="button">↗ '+esc(other.label)+'</button>'}).join('');
-    panel.innerHTML='<button class="close" type="button" id="closeDetails" aria-label="Close details">×</button><span class="detail-kind">'+esc(kind)+'</span><h2>'+esc(node.label)+'</h2><div class="detail-description">'+(node.kind==='organism'?esc(node.chartTitle||'From your Hub flowcharts')+(node.gramId?' · Gram ID: '+esc(node.gramId):''):node.organismCount+' Hub organism'+(node.organismCount===1?'':'s')+' in this branch')+'</div><div class="detail-section"><h3>Taxonomy</h3><ol class="path-list">'+taxonomy+'</ol></div>'+(routes?'<div class="detail-section"><h3>Identification tests from Hub</h3>'+routes+'</div>':'')+(node.notes?'<div class="detail-section"><h3>Hub note</h3><div class="detail-note">'+esc(node.notes)+'</div></div>':'')+(image?'<div class="detail-section"><h3>Culture plate and Gram stain</h3><div class="detail-images">'+image+'</div></div>':'')+(children?'<div class="detail-section"><h3>Next taxa'+(node.children.length>12?' · '+node.children.length+' total':'')+'</h3>'+children+'</div>':'');
+    panel.innerHTML='<button class="close" type="button" id="closeDetails" aria-label="Close details">×</button><span class="detail-kind">'+esc(kind)+'</span><h2>'+esc(node.label)+'</h2><div class="detail-description">'+(node.kind==='organism'?esc(node.chartTitle||'From your Hub flowcharts')+(node.gramId?' · Gram ID: '+esc(node.gramId):''):node.organismCount+' Hub organism'+(node.organismCount===1?'':'s')+' in this branch')+'</div>'+(image?'<div class="detail-section"><h3>Culture plate and Gram stain</h3><div class="detail-images">'+image+'</div></div>':'')+(routes?'<div class="detail-section"><h3>Identification tests from Hub</h3>'+routes+'</div>':'')+'<div class="detail-section"><h3>Taxonomy</h3><ol class="path-list">'+taxonomy+'</ol></div>'+(node.notes?'<div class="detail-section"><h3>Hub note</h3><div class="detail-note">'+esc(node.notes)+'</div></div>':'')+(children?'<div class="detail-section"><h3>Next taxa'+(node.children.length>12?' · '+node.children.length+' total':'')+'</h3>'+children+'</div>':'');
     panel.classList.add('open');
   }
   function NodeImages(node){
