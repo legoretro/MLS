@@ -171,6 +171,7 @@
   'use strict';
   var HUB_STORAGE='microbiology-hub-edits-v1';
   var IMPORT_STORAGE='micro-life-tree-import-v1';
+  var IMAGE_BACKUP_STORAGE='microbiology-organism-images-v1';
   var HUB_URL='https://fjrdlasmdhqjqqlvuxwj.supabase.co';
   var HUB_KEY='sb_publishable_UnXRXK6It0PKVmZmixYZeg_WDx9frO2';
   var HUB_ROW='microbiology_hub';
@@ -261,6 +262,7 @@
   }
   function extractOrganisms(data){
     var found=new Map();
+    var localImages={};try{localImages=JSON.parse(localStorage.getItem(IMAGE_BACKUP_STORAGE)||'{}')||{}}catch(error){}
     chooseCharts(data).forEach(function(chart){
       var paths=(chart.paths||[]).map(function(raw){return String(raw||'').trim()}).filter(Boolean);
       paths.forEach(function(path){
@@ -275,6 +277,11 @@
             if(!images.gram)images.gram=item[1].gram||item[1].gramImage||'';
           });
         }
+        var backedUp=localImages[(chart.id||'')+'::'+label.toLowerCase()]||{};
+        ['media','gram'].forEach(function(field){
+          var saved=backedUp[field];
+          if(saved&&saved.src&&(saved.pending||!images[field]))images[field]=saved.src;
+        });
         if(!record){
           record={label:label,raw:raw,gramId:badge(raw),genus:genusFor(label),images:{},notes:[],routes:[],chartTitles:[],sourceCharts:[]};
           found.set(key,record);
@@ -510,7 +517,7 @@
     setSource('Local Hub draft · '+organismCount+' bacteria','live');
     notify('Tree updated from your Hub edits.');
   }
-  window.addEventListener('storage',function(event){if(event.key===HUB_STORAGE)acceptNewLocalDraft()});
+  window.addEventListener('storage',function(event){if(event.key===HUB_STORAGE)acceptNewLocalDraft();if(event.key===IMAGE_BACKUP_STORAGE&&latestData){buildGraph(latestData);render();if(selectedId)showDetails(selectedId)}});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)acceptNewLocalDraft()});
   window.addEventListener('resize',function(){if(nodes.size)fitView()});
   loadHub();
