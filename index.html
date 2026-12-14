@@ -3438,7 +3438,6 @@ const STUDY_OUTLINES={
     ],
   "bibliography": [
     "Lehman DC, Chiasera JM. Success! in Clinical Laboratory Science. 5th ed. Pearson; 2020.",
-    "Harr RR. Medical Laboratory Science Review. 5th ed. F.A. Davis; 2019.",
   ]
 },
   urinalysis:{
@@ -3568,7 +3567,6 @@ const STUDY_OUTLINES={
     ],
   "bibliography": [
     "Lehman DC, Chiasera JM. Success! in Clinical Laboratory Science. 5th ed. Pearson; 2020.",
-    "Harr RR. Medical Laboratory Science Review. 5th ed. F.A. Davis; 2019.",
   ]
 },
   immunology:{
@@ -4016,7 +4014,6 @@ const RESOURCES=[
   {title:'MLS OIT Lecture Materials',meta:'MLS program faculty; instructor-provided lecture notes, slides, handouts, procedure notes, and course packets.',note:'Primary course source for class-specific study tools.'},
   {title:'ASCP/ASCPi MLS Content Guideline',meta:'American Society for Clinical Pathology Board of Certification (ASCP BOC). MLS(ASCP) and MLS(ASCPi) examination content guideline and exam-percentage outline.',note:'Exam-domain and percentage-weighting reference.'},
   {title:'ASCP BOC Study Guide / Content Outline',meta:'American Society for Clinical Pathology Board of Certification (ASCP BOC). Medical Laboratory Scientist certification study guide, reading list, and content-outline materials.',note:'Certification outline and study-planning reference.'},
-  {title:'Medical Laboratory Science Review, Fifth Edition',meta:'Robert R. Harr. F.A. Davis textbook review source.',note:'Textbook question source. Explanations are referenced to the assigned book, not reproduced.'},
   {title:'Course Textbooks and Lab Manuals',meta:'Assigned MLS program textbooks, laboratory manuals, procedure notes, and instructor handouts.',note:'Definitions, tables, algorithms, images, and interpretive-rule references.'},
   {title:'Calculations and Reference Ranges Sources',meta:'Assigned MLS program formula sheets, course reference-range tables, lecture notes, and laboratory calculation references.',note:'Conventional-unit reference range and formula source group.'},
   {title:'World of Bacteria',meta:'Visual atlas of medically important bacteria.',note:'Laboratory photographs of colonies, Gram stains, and other diagnostic appearances.',url:'https://worldofbacteria.org/'}
@@ -7357,7 +7354,7 @@ async function renderQuizTab(el){
               <h2 class="quiz-start-title">Build your ${esc(subjectLabel(appState.subject))} quiz</h2>
               <p class="quiz-start-summary"><strong>${count||0} questions ready.</strong></p>
             </div>
-            <div class="quiz-start-source">Based on <em>Medical Laboratory Science Review, Fifth Edition</em> by Robert R. Harr and the sources listed on the Resources page.</div>
+            <div class="quiz-start-source">Question sources and explanations appear after each answer when available.</div>
             <div class="quiz-start-body">
               ${quizCountControls}
               <div class="quiz-start-actions">
@@ -7375,7 +7372,7 @@ async function renderQuizTab(el){
         <div class="card">
           <div class="section-title" style="font-size:15px">Subject Quiz</div>
           <p class="text-muted mt-8" style="font-size:13px">${count||0} questions available. Practice only — results not saved.</p>
-          <div class="quiz-source-note">Refer to Medical Laboratory Science Review, Fifth Edition (Robert R. Harr) or the source listed on the Resources page for the book discussion.</div>
+          <div class="quiz-source-note">Review each question's explanation for its source and rationale.</div>
           <div class="divider"></div>
           <div class="form-group">
             ${quizCountControls}
@@ -14670,7 +14667,7 @@ async function renderAllStart(v){
     </div>
     <div class="exam-sim-start">
       <h2>Practice Exam Simulator</h2>
-      <p><strong>${plannedTotal} practice questions from <em>Medical Laboratory Science Review, Fifth Edition</em> by Robert R. Harr.</strong></p>
+      <p><strong>${plannedTotal} practice questions available.</strong></p>
       <p>The subject mix mimics BOC-style weighting for practice only.</p>
       <p>This is a fixed weighted mix of questions. It does not adapt to your performance or change difficulty as you progress.</p>
       <p class="exam-sim-coverage-note">Results are not saved. Export your report before starting another exam.</p>
@@ -14684,7 +14681,6 @@ async function renderAllStart(v){
       </div>
       <div class="exam-settings"><fieldset><legend>When do you want feedback?</legend><label><input type="radio" name="exam-feedback" value="immediate"> Show the answer after each submission</label><label><input type="radio" name="exam-feedback" value="end" checked> Show answers and score at the end</label></fieldset><fieldset><legend>Exam timing</legend><label><input type="radio" name="exam-timing" value="timed" checked> Timed · 150 minutes</label><label><input type="radio" name="exam-timing" value="untimed"> Untimed · show elapsed time</label></fieldset></div>
       <button class="btn btn-primary" onclick="startAllExam()" ${plannedTotal?'':'disabled'}>Start ${plannedTotal}-Question Practice Exam</button>
-      <p class="exam-sim-footnote">Coverage note: Book Sections 9–10 were not added to this practice exam.</p>
     </div>
   `;
 }
