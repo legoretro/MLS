@@ -1650,6 +1650,9 @@ body:not(.light-mode) .question-media img{border-color:rgba(255,255,255,.18)}
 .needs-correction-queue summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text)}
 .needs-correction-list{display:grid;gap:10px;max-height:400px;overflow:auto;padding:10px 4px 2px}
 .needs-correction-row{border-left-color:var(--warn)!important}
+.source-review-row{background:#fff1a8!important;border-color:#d9a100!important;box-shadow:0 0 0 1px rgba(170,120,0,.14)}
+body:not(.light-mode) .source-review-row{background:#594814!important;border-color:#d9a100!important}
+.quiz-source-review-note{border:1px solid #b98900;border-radius:8px;background:rgba(255,255,255,.38);color:var(--text);padding:9px 11px;margin:0 0 10px;font-size:12px;line-height:1.5}
 .quiz-correction-note{border:1px solid #c99600;border-radius:8px;background:rgba(255,216,77,.16);color:var(--text);padding:9px 11px;margin:0 0 10px;font-size:12px;line-height:1.5}
 body:not(.light-mode) .bbq-options{background:rgba(20,23,32,.88);border-color:rgba(255,255,255,.12)}
 @media(max-width:520px){.bbq-options:not(.bbq-options--four){grid-template-columns:1fr}.bbq-options.bbq-options--four{grid-template-columns:1fr;gap:8px;padding:9px}.bbq-options--four .bbq-opt{min-height:66px!important;align-items:center;flex-direction:row;gap:12px;padding:12px 14px!important;font-size:15px!important}.bbq-options--four .bbq-opt-letter{font-size:18px}}
@@ -7568,6 +7571,21 @@ async function loadNeedsCorrectionQuestions(){
   }
 }
 
+async function markQuestionSourceReviewed(id,button){
+  if(!isAdmin||!id||!sb)return;
+  if(button)button.disabled=true;
+  const {data,error}=await sb.from('mlsboc_questions').update({source_review:false}).eq('id',id).select('id,source_review').single();
+  if(error||!data){
+    if(button)button.disabled=false;
+    alert('Could not mark this question reviewed. Please try again.');
+    return;
+  }
+  for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool]){
+    for(const question of list||[])if(question.id===id)question.source_review=false;
+  }
+  renderTab();
+}
+
 async function toggleQuestionNeedsCorrection(id,needsCorrection,button){
   if(!id||!sb)return;
   let correctionNote='';
@@ -7602,14 +7620,14 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
       <div class="flex-center gap-8 mb-12 flex-wrap">
         <div>
           <div class="section-title" style="font-size:15px">Question Bank</div>
-          <p class="text-muted mt-4" style="font-size:12px">Admin/QC view stays in book order. Explanations are shown in red. Quizzes and exams still shuffle separately.</p>
+          <p class="text-muted mt-4" style="font-size:12px">Admin review stays in book order. Yellow cards need a source check. Explanations are shown in red. Quizzes and exams still shuffle separately.</p>
         </div>
         <span class="tag tag-info ml-auto">${questions.length} total</span>
       </div>
       <details class="needs-correction-queue">
-        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} across all subjects · sorted by subject and book question number</summary>
+        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} marked during quizzing</summary>
         <div class="needs-correction-list">
-          ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?sortNeedsCorrectionQuestions(correctionQueue).map((q,i)=>renderQuizQuestionRow(q,i,true)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
+          ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?sortNeedsCorrectionQuestions(correctionQueue).map(q=>renderCorrectionQueueItem(q)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
         </div>
       </details>
       ${questions.length?`
@@ -7619,6 +7637,19 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
       `:'<div class="empty" style="margin:0">No questions yet. Add one above or import a CSV.</div>'}
     </div>
   `;
+}
+
+function renderCorrectionQueueItem(q){
+  return `
+    <div class="card-sm" style="padding:10px 12px">
+      <div class="flex-center gap-8 flex-wrap">
+        <strong>${esc(subjectLabel(q.subject))} · #${quizBookOrderNumber(q,0)}</strong>
+        <button class="btn btn-ghost btn-xs ml-auto" onclick="openQuizQuestionEditor('${q.id}')">Edit</button>
+        <button class="btn btn-ghost btn-xs" onclick="toggleQuestionNeedsCorrection('${q.id}',false,this)">Mark corrected</button>
+      </div>
+      <div class="text-muted text-sm mt-4">${esc(cleanQuestionText(q)).slice(0,180)}</div>
+      <div class="text-sm mt-4"><strong>What needs fixing:</strong> ${escNL(q.correction_notes||'No details recorded.')}</div>
+    </div>`;
 }
 
 function renderHiddenQuestionBankNote(){
@@ -7636,20 +7667,23 @@ function renderQuizQuestionRow(q,i,showSubject=false){
   const explanation=quizBookExplanation(q);
   const hasExplanation=!!explanation;
   return `
-    <div class="card-sm${q.needs_correction?' needs-correction-row':''}" style="border-left:4px solid ${q.needs_correction?'var(--warn)':'var(--accent)'};padding:12px">
+    <div class="card-sm${q.source_review?' source-review-row':''}${q.needs_correction?' needs-correction-row':''}" style="border-left:4px solid ${q.source_review?'#c58d00':q.needs_correction?'var(--warn)':'var(--accent)'};padding:12px">
       <div class="flex-center gap-8 mb-8 flex-wrap">
         <span style="font-family:var(--mono);font-size:11px;color:var(--text3);font-weight:700">#${quizBookOrderNumber(q,i)}</span>
         ${sourceLabel?`<span class="tag tag-info">${esc(sourceLabel)}</span>`:''}
         ${showSubject||appState.subject==='para_myco'?`<span class="tag tag-info">${esc(subjectLabel(q._subject||q.subject))}</span>`:''}
+        ${q.source_review?'<span class="tag tag-warn">Check Against Book</span>':''}
         ${q.needs_correction?'<span class="tag tag-warn">Needs Correction</span>':''}
         <span class="tag tag-success">Answer ${String(correct).toUpperCase()}</span>
         <span class="tag ${hasExplanation?'tag-success':'tag-warn'}">${hasExplanation?'Explanation added':'Explanation missing'}</span>
         ${isAdmin?`<div class="flex gap-6 ml-auto">
           <button class="btn btn-ghost btn-xs" onclick="openQuizQuestionEditor('${q.id}')">Edit</button>
+          ${q.source_review?`<button class="btn btn-ghost btn-xs" onclick="markQuestionSourceReviewed('${q.id}',this)">Mark reviewed</button>`:''}
           ${q.needs_correction?`<button class="btn btn-ghost btn-xs" onclick="toggleQuestionNeedsCorrection('${q.id}',false,this)">Mark corrected</button>`:''}
           <button class="btn btn-danger btn-xs" onclick="deleteQuizQuestion('${q.id}')">Delete</button>
         </div>`:''}
       </div>
+      ${isAdmin&&q.source_review?`<div class="quiz-source-review-note"><strong>Check against book:</strong> ${escNL(q.source_review_notes||'Review the question, choices, answer, and explanation against the source.')}</div>`:''}
       ${isAdmin&&q.needs_correction?`<div class="quiz-correction-note"><strong>What needs fixing:</strong> ${escNL(q.correction_notes||'No details recorded yet. Use Edit to add a correction note.')}</div>`:''}
       <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.45;margin-bottom:8px">${renderQuestionWithMedia(q)}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;font-size:12px;color:var(--text2)">
@@ -7722,6 +7756,10 @@ async function openQuizQuestionEditor(id){
       <label>Explanation</label>
       <textarea id="edit-quiz-explanation" rows="8" placeholder="Add the book explanation for this answer.">${esc(explanationParts.text)}</textarea>
       <div style="font-size:11px;color:var(--text3);margin-top:5px">The saved book source stays attached automatically.</div>
+    </div>
+    <div class="form-group">
+      <label><input type="checkbox" id="edit-quiz-source-review" ${q.source_review?'checked':''}> Highlight yellow for source review</label>
+      <textarea id="edit-quiz-source-review-notes" rows="3" placeholder="What should be checked against the book?">${esc(q.source_review_notes||'')}</textarea>
     </div>
     <div class="form-group"><label>Correction details (admin only)</label>
       <textarea id="edit-quiz-correction-notes" rows="3" placeholder="Describe what needs fixing.">${esc(q.correction_notes||'')}</textarea>
@@ -7884,6 +7922,8 @@ async function saveQuizQuestionEdit(){
   const correct=document.getElementById('edit-quiz-correct')?.value;
   const explanation=document.getElementById('edit-quiz-explanation')?.value.trim()||'';
   const correctionNotes=document.getElementById('edit-quiz-correction-notes')?.value.trim()||'';
+  const sourceReview=!!document.getElementById('edit-quiz-source-review')?.checked;
+  const sourceReviewNotes=document.getElementById('edit-quiz-source-review-notes')?.value.trim()||'';
   const errorEl=document.getElementById('edit-quiz-error');
   if(!question||Object.values(options).some(value=>!value)||!['a','b','c','d'].includes(correct)){
     if(errorEl)errorEl.textContent='Question, all four answer choices, and the correct answer are required.';
@@ -7913,7 +7953,9 @@ async function saveQuizQuestionEdit(){
     option_d:options.d,
     correct_answer:correct,
     explanation:explanationRaw,
-    correction_notes:correctionNotes
+    correction_notes:correctionNotes,
+    source_review:sourceReview,
+    source_review_notes:sourceReviewNotes
   };
   const saveBtn=document.getElementById('edit-quiz-save');
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving...';}
@@ -7921,7 +7963,7 @@ async function saveQuizQuestionEdit(){
   try{
     ({data:saved,error}=await sb.from('mlsboc_questions').update(payload)
       .eq('id',editState.id).eq('subject',editState.subject)
-      .select('id,subject,question,option_a,option_b,option_c,option_d,correct_answer,explanation,correction_notes').single());
+      .select('id,subject,question,option_a,option_b,option_c,option_d,correct_answer,explanation,correction_notes,source_review,source_review_notes').single());
   }catch(cause){error=cause;}
   const verified=!!saved&&Object.keys(payload).every(field=>saved[field]===payload[field]);
   if(error||!verified){
