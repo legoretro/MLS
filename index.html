@@ -4155,7 +4155,7 @@ let sb = null;
 let isAdmin = false;
 let sessionUserId = null;
 let appState = {
-  view:'home', subject:null, subjectTab:'outline',
+  view:'home', subject:null, subjectTab:'flashcards',
   quizQ:[], quizPool:[], quizMasteryQ:[], quizRetryRound:0, quizIdx:0, quizAns:[], quizStarted:false, quizDone:false, quizAllSelected:false,
   monsterSelected:[], monsterCounts:{}, monsterCountsLoaded:false,
   allQ:[], allPool:[], allMasteryQ:[], allRetryRound:0, allIdx:0, allAns:[], allPending:null, allStarted:false, allDone:false, allReviewUnlocked:false,
@@ -6448,8 +6448,8 @@ function goSubject(key){
   appState.studySection=null;
   stopQuizMusic(false);
   appState.subjectFlashItems=[];appState.subjectFlashIdx=0;appState.subjectFlashFlipped=false;appState.subjectFlashQaView='one';appState.subjectFlashSubject=null;appState.subjectFlashSignature='';
-  if(key==='para_myco'||key==='parasitology'||key==='mycology'){appState.view='subject';appState.subject='para_myco';appState.subjectTab='outline';appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;renderView();return;}
-  appState.view='subject';appState.subject=key;appState.subjectTab='outline';
+  if(key==='para_myco'||key==='parasitology'||key==='mycology'){appState.view='subject';appState.subject='para_myco';appState.subjectTab='flashcards';appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;renderView();return;}
+  appState.view='subject';appState.subject=key;appState.subjectTab='flashcards';
   appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;
   appState.microCasesPage=null;appState.caseSelections={};
   appState.hemeImgPage=null;appState.hemeImgMode='browse';
