@@ -1650,6 +1650,7 @@ body:not(.light-mode) .question-media img{border-color:rgba(255,255,255,.18)}
 .needs-correction-queue summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text)}
 .needs-correction-list{display:grid;gap:10px;max-height:400px;overflow:auto;padding:10px 4px 2px}
 .needs-correction-row{border-left-color:var(--warn)!important}
+.quiz-correction-note{border:1px solid #c99600;border-radius:8px;background:rgba(255,216,77,.16);color:var(--text);padding:9px 11px;margin:0 0 10px;font-size:12px;line-height:1.5}
 body:not(.light-mode) .bbq-options{background:rgba(20,23,32,.88);border-color:rgba(255,255,255,.12)}
 @media(max-width:520px){.bbq-options:not(.bbq-options--four){grid-template-columns:1fr}.bbq-options.bbq-options--four{grid-template-columns:1fr;gap:8px;padding:9px}.bbq-options--four .bbq-opt{min-height:66px!important;align-items:center;flex-direction:row;gap:12px;padding:12px 14px!important;font-size:15px!important}.bbq-options--four .bbq-opt-letter{font-size:18px}}
 .bbq-opt{
@@ -7558,12 +7559,18 @@ async function loadNeedsCorrectionQuestions(){
 
 async function toggleQuestionNeedsCorrection(id,needsCorrection,button){
   if(!id||!sb)return;
+  let correctionNote='';
+  if(needsCorrection){
+    const entered=window.prompt('What needs correction? Describe the issue so the admin knows what to fix.');
+    if(entered===null)return;
+    correctionNote=entered.trim()||'Flagged during a quiz; compare the question, choices, answer, and explanation with the source.';
+  }
   if(button)button.disabled=true;
-  const {data,error}=await sb.from('mlsboc_questions').update({needs_correction:needsCorrection}).eq('id',id).select('id,subject,needs_correction').single();
+  const {data,error}=await sb.from('mlsboc_questions').update({needs_correction:needsCorrection,correction_notes:needsCorrection?correctionNote:''}).eq('id',id).select('id,subject,needs_correction,correction_notes').single();
   if(button)button.disabled=false;
   if(error||!data){alert('Could not update this question. Please try again.');return;}
   for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool]){
-    for(const question of list||[])if(question.id===id)question.needs_correction=data.needs_correction;
+    for(const question of list||[])if(question.id===id){question.needs_correction=data.needs_correction;question.correction_notes=data.correction_notes;}
   }
   if(isAdmin&&appState.view==='subject'&&appState.subjectTab==='quiz'&&!appState.quizStarted){renderTab();return;}
   if(button?.isConnected){
@@ -7589,7 +7596,7 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
         <span class="tag tag-info ml-auto">${questions.length} total</span>
       </div>
       <details class="needs-correction-queue">
-        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} across all subjects</summary>
+        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} across all subjects · open to see what needs fixing</summary>
         <div class="needs-correction-list">
           ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?correctionQueue.map((q,i)=>renderQuizQuestionRow(q,i,true)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
         </div>
@@ -7632,6 +7639,7 @@ function renderQuizQuestionRow(q,i,showSubject=false){
           <button class="btn btn-danger btn-xs" onclick="deleteQuizQuestion('${q.id}')">Delete</button>
         </div>`:''}
       </div>
+      ${isAdmin&&q.needs_correction?`<div class="quiz-correction-note"><strong>What needs fixing:</strong> ${escNL(q.correction_notes||'No details recorded yet. Use Edit to add a correction note.')}</div>`:''}
       <div style="font-size:14px;font-weight:700;color:var(--text);line-height:1.45;margin-bottom:8px">${renderQuestionWithMedia(q)}</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;font-size:12px;color:var(--text2)">
         ${['a','b','c','d'].map(l=>`
@@ -7703,6 +7711,10 @@ async function openQuizQuestionEditor(id){
       <label>Explanation</label>
       <textarea id="edit-quiz-explanation" rows="8" placeholder="Add the book explanation for this answer.">${esc(explanationParts.text)}</textarea>
       <div style="font-size:11px;color:var(--text3);margin-top:5px">The saved book source stays attached automatically.</div>
+    </div>
+    <div class="form-group"><label>Correction details (admin only)</label>
+      <textarea id="edit-quiz-correction-notes" rows="3" placeholder="Describe what needs fixing.">${esc(q.correction_notes||'')}</textarea>
+      <div style="font-size:11px;color:var(--text3);margin-top:5px">Shown in the admin question bank and correction queue.</div>
     </div>
     <div id="edit-quiz-error" class="text-danger text-sm mb-8"></div>
     <div class="flex gap-8 flex-wrap">
@@ -7860,6 +7872,7 @@ async function saveQuizQuestionEdit(){
   ['a','b','c','d'].forEach(letter=>{options[letter]=document.getElementById('edit-quiz-'+letter)?.value.trim()||'';});
   const correct=document.getElementById('edit-quiz-correct')?.value;
   const explanation=document.getElementById('edit-quiz-explanation')?.value.trim()||'';
+  const correctionNotes=document.getElementById('edit-quiz-correction-notes')?.value.trim()||'';
   const errorEl=document.getElementById('edit-quiz-error');
   if(!question||Object.values(options).some(value=>!value)||!['a','b','c','d'].includes(correct)){
     if(errorEl)errorEl.textContent='Question, all four answer choices, and the correct answer are required.';
@@ -7888,7 +7901,8 @@ async function saveQuizQuestionEdit(){
     option_c:options.c,
     option_d:options.d,
     correct_answer:correct,
-    explanation:explanationRaw
+    explanation:explanationRaw,
+    correction_notes:correctionNotes
   };
   const saveBtn=document.getElementById('edit-quiz-save');
   if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving...';}
@@ -7896,7 +7910,7 @@ async function saveQuizQuestionEdit(){
   try{
     ({data:saved,error}=await sb.from('mlsboc_questions').update(payload)
       .eq('id',editState.id).eq('subject',editState.subject)
-      .select('id,subject,question,option_a,option_b,option_c,option_d,correct_answer,explanation').single());
+      .select('id,subject,question,option_a,option_b,option_c,option_d,correct_answer,explanation,correction_notes').single());
   }catch(cause){error=cause;}
   const verified=!!saved&&Object.keys(payload).every(field=>saved[field]===payload[field]);
   if(error||!verified){
