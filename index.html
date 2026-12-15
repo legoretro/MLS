@@ -5851,7 +5851,7 @@ function homePracticeCardHtml(cfg){
     + '</button>';
 }
 
-function openStudyHubs(){window.open(HUB_URL,'_blank','noopener');}
+function openStudyHubs(){window.location.assign(HUB_URL);}
 async function renderHome(v){
   const cards = SUBJECTS.filter(s=>!s._hidden).map(s=>{
     const isCombined=s._combined&&s._combined.length;
