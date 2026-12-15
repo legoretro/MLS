@@ -8186,12 +8186,12 @@ function renderQuizResults(el,isAll){
   el.innerHTML=`
     <div class="result-grid" style="grid-template-columns:repeat(${isAll?4:3},1fr)">
       <div class="stat-card"><div class="stat-num" style="color:${pct>=60?'var(--success)':'var(--danger)'}">${pct}%</div><div class="stat-label">Score</div></div>
-      <div class="stat-card"><div class="stat-num text-success">${mastered}</div><div class="stat-label">Mastered</div></div>
-      <div class="stat-card"><div class="stat-num text-danger">${missed.length}</div><div class="stat-label">Remaining</div></div>
+      <div class="stat-card"><div class="stat-num text-success">${mastered}</div><div class="stat-label">${isAll?'Correct':'Mastered'}</div></div>
+      <div class="stat-card"><div class="stat-num text-danger">${missed.length}</div><div class="stat-label">${isAll?'Missed':'Remaining'}</div></div>
       ${isAll?`<div class="stat-card"><div class="stat-num" style="color:var(--accent);font-size:16px">${timeStr}</div><div class="stat-label">Time</div></div>`:''}
     </div>
-    <div class="card-sm mb-12" style="background:color-mix(in srgb,${missed.length?'var(--warn)':'var(--success)'} 10%,transparent);border-color:${missed.length?'var(--warn)':'var(--success)'};font-size:12px;color:var(--text2)">${missed.length?'Results update after every retry. Export Current Results saves only the questions you still missed.':'Every question in this set is now mastered.'}</div>
-    ${!missed.length?`<div class="card mb-16" style="border-color:color-mix(in srgb,var(--success) 55%,var(--border));background:color-mix(in srgb,var(--success) 9%,var(--bg2));text-align:center;padding:26px"><div style="font-size:34px;margin-bottom:7px">🎉</div><div style="font-size:21px;font-weight:850;color:var(--success)">Congratulations! You have mastered them all.</div><div style="margin-top:5px;font-size:13px;color:var(--text2)">${masteryTotal} of ${masteryTotal} questions mastered.</div></div>`:''}
+    <div class="card-sm mb-12" style="background:color-mix(in srgb,${missed.length?'var(--warn)':'var(--success)'} 10%,transparent);border-color:${missed.length?'var(--warn)':'var(--success)'};font-size:12px;color:var(--text2)">${isAll?'Practice exam complete. This score is final for this attempt; review missed questions below.':missed.length?'Results update after every retry. Export Current Results saves only the questions you still missed.':'Every question in this set is now mastered.'}</div>
+    ${!missed.length?`<div class="card mb-16" style="border-color:color-mix(in srgb,var(--success) 55%,var(--border));background:color-mix(in srgb,var(--success) 9%,var(--bg2));text-align:center;padding:26px"><div style="font-size:34px;margin-bottom:7px">🎉</div><div style="font-size:21px;font-weight:850;color:var(--success)">${isAll?'Perfect score!':'Congratulations! You have mastered them all.'}</div><div style="margin-top:5px;font-size:13px;color:var(--text2)">${isAll?`${masteryTotal} of ${masteryTotal} questions correct.`:`${masteryTotal} of ${masteryTotal} questions mastered.`}</div></div>`:''}
     ${isAll?renderPracticeExamSubjectReport(subjStats,masteryTotal):''}
     ${isAll&&weakSubjects.length?`
       <div class="card-sm mb-16" style="border-left:3px solid var(--danger)">
@@ -8214,7 +8214,7 @@ function renderQuizResults(el,isAll){
     <div class="flex gap-8 mb-16 flex-wrap">
       ${isAll?`<button class="btn btn-primary" onclick="startAllExam()">Retake Simulator</button>`:`<button class="btn btn-primary" onclick="${appState.view==='monster_mix'?'resetMonsterMixQuiz()':"switchTab('quiz')"}">New Quiz</button>`}
       <button class="btn btn-warn" onclick="openResultsExportOptions(${isAll?'true':'false'})">📄 Export Current Results</button>
-      ${missed.length?`<button class="btn btn-success" onclick="retryMissedQuestions(${isAll?'true':'false'})">↻ Retry Missed</button>`:''}
+      ${!isAll&&missed.length?`<button class="btn btn-success" onclick="retryMissedQuestions()">↻ Retry Missed</button>`:''}
       ${isAll&&missed.length?`<button class="btn btn-ghost btn-sm" onclick="exportFromResults()">📊 Export Missed CSV</button>`:''}
     </div>
     ${missed.length?`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Missed Questions (${missed.length})</div>`:''}
@@ -8230,28 +8230,13 @@ function renderQuizResults(el,isAll){
   `;
 }
 
-function retryMissedQuestions(isAll=false){
-  const {missed}=quizResultSnapshot(isAll);
+function retryMissedQuestions(){
+  const {missed}=quizResultSnapshot(false);
   if(!missed.length)return;
   window._kqOpts={};
-  const questions=missed.map(({q})=>q);
-  if(isAll){
-    appState.allQ=questions;
-    appState.allIdx=0;
-    appState.allAns=Array(questions.length).fill(null);
-    appState.allPending=null;
-    appState.allStarted=true;
-    appState.allDone=false;
-    appState.allReviewUnlocked=false;
-    appState.allRetryRound=Number(appState.allRetryRound||0)+1;
-    clearInterval(appState.allTimer);
-    appState.allDraft=[];appState.allReviewOpen=false;appState.allTimed=false;appState.allTimedOut=false;startAllClock();
-    renderView();
-    return;
-  }
-  appState.quizQ=questions;
+  appState.quizQ=missed.map(({q})=>q);
   appState.quizIdx=0;
-  appState.quizAns=Array(questions.length).fill(null);
+  appState.quizAns=Array(appState.quizQ.length).fill(null);
   appState.quizStarted=true;
   appState.quizDone=false;
   appState.quizAllSelected=true;
