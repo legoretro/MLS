@@ -5738,7 +5738,7 @@ const HOME_SUBJECT_DETAILS={
   urinalysis:'Urinalysis and other body-fluid questions, images, and cases',
   lab_operations:'Questions, QC, statistics, safety',
   immunology:'Questions, study outline, serology',
-  para_myco:'Questions, images, organism recognition'
+  para_myco:'Images and study outline; questions are in Microbiology'
 };
 
 const HOME_SUBJECT_COLORS={
@@ -5787,14 +5787,14 @@ async function refreshHomeImageAvailability(){
   });
   const safe=async fetcher=>{try{return await fetchRowsWithRetry(fetcher,3,false);}catch(e){return [];}};
   const [generic,heme,micro,ua]=await Promise.all([
-    safe(()=>sb.from('mlsboc_images').select('subject,image_url').in('subject',['blood_bank','lab_operations','parasitology','mycology']).limit(200)),
+    safe(()=>sb.from('mlsboc_images').select('subject,image_url').in('subject',['blood_bank','lab_operations','para_myco','parasitology','mycology']).limit(200)),
     safe(()=>sb.from('mlsboc_heme_conditions').select('id').not('images','is',null).neq('images','[]').limit(1)),
     safe(()=>sb.from('mlsboc_micro_organisms').select('id').not('images','is',null).neq('images','[]').limit(1)),
     safe(()=>sb.from('mlsboc_ua_images').select('id').not('images','is',null).neq('images','[]').limit(1))
   ]);
   next.blood_bank=usableRows(generic.filter(row=>row.subject==='blood_bank'));
   next.lab_operations=usableRows(generic.filter(row=>row.subject==='lab_operations'));
-  next.para_myco=usableRows(generic.filter(row=>row.subject==='parasitology'||row.subject==='mycology'));
+  next.para_myco=usableRows(generic.filter(row=>row.subject==='para_myco'||row.subject==='parasitology'||row.subject==='mycology'));
   next.hematology=heme.length>0;
   next.microbiology=micro.length>0;
   next.urinalysis=ua.length>0;
@@ -5851,11 +5851,11 @@ function homePracticeCardHtml(cfg){
     + '</button>';
 }
 
-function openStudyHubs(){if(isAdmin)window.open(HUB_URL,'_blank','noopener');}
+function openStudyHubs(){window.open(HUB_URL,'_blank','noopener');}
 async function renderHome(v){
   const cards = SUBJECTS.filter(s=>!s._hidden).map(s=>{
     const isCombined=s._combined&&s._combined.length;
-    // Combined card (Parasitology / Mycology) — dual icon, click goes to parasitology by default
+    // Combined card (Parasitology / Mycology) opens images and its study outline.
     if(isCombined){
       return homeSubjectCardHtml({
         key:'para_myco',name:s.name,desc:HOME_SUBJECT_DETAILS[s.key]||'Subject review and practice',
@@ -5888,8 +5888,8 @@ async function renderHome(v){
         }).join('')
       + '</div></div>'
     : '';
-  const hubsCardAttrs=isAdmin?'class="home-hubs-card" onclick="openStudyHubs()" role="button" tabindex="0" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openStudyHubs()}"':'class="home-hubs-card is-admin-locked" aria-disabled="true"';
-  const hubsButtonText=isAdmin?'Open Lab Simulators <span>›</span>':'In progress';
+  const hubsCardAttrs='class="home-hubs-card" onclick="openStudyHubs()" role="button" tabindex="0" aria-label="Lab Simulators and Study Hubs, in progress, open link" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openStudyHubs()}"';
+  const hubsButtonText='In progress <span>›</span>';
 
   v.innerHTML = '<div class="home-dashboard">'
     + '<section class="home-hero">'
@@ -6448,7 +6448,7 @@ function goSubject(key){
   appState.studySection=null;
   stopQuizMusic(false);
   appState.subjectFlashItems=[];appState.subjectFlashIdx=0;appState.subjectFlashFlipped=false;appState.subjectFlashQaView='one';appState.subjectFlashSubject=null;appState.subjectFlashSignature='';
-  if(key==='para_myco'||key==='parasitology'||key==='mycology'){appState.view='subject';appState.subject='para_myco';appState.subjectTab='flashcards';appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;renderView();return;}
+  if(key==='para_myco'||key==='parasitology'||key==='mycology'){appState.view='subject';appState.subject='para_myco';appState.subjectTab='images';appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;renderView();return;}
   appState.view='subject';appState.subject=key;appState.subjectTab='flashcards';
   appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;
   appState.microCasesPage=null;appState.caseSelections={};
@@ -6478,6 +6478,7 @@ function subjectPageMark(key,subject){
 }
 
 async function subjectPageAvailability(key){
+  if(key==='para_myco')return {images:true,cases:false};
   const imageTables={hematology:'mlsboc_heme_conditions',microbiology:'mlsboc_micro_organisms',urinalysis:'mlsboc_ua_images'};
   const caseTables={blood_bank:['mlsboc_bb_cases'],hematology:['mlsboc_heme_cases'],microbiology:['mlsboc_micro_cases'],urinalysis:['mlsboc_ua_cases'],para_myco:['mlsboc_para_cases','mlsboc_myco_cases']};
   const hasRows=async query=>{
@@ -6516,8 +6517,8 @@ async function renderSubjectView(v){
   const tabs=[
     ...(availability.images?[['images','Learn by Images']]:[]),
     ...(key==='microbiology'?[['visualAids','Visual Aids']]:[]),
-    ['flashcards','Flashcards'],['quiz','Quiz'],
-    ...(availability.cases?[['cases','Cases']]:[]),
+    ...(key==='para_myco'?[]:[['flashcards','Flashcards'],['quiz','Quiz']]),
+    ...(key!=='para_myco'&&availability.cases?[['cases','Cases']]:[]),
     ...(STUDY_OUTLINES[key]?[['outline','Study Outline']]:[])
   ];
   if(!tabs.some(([tab])=>tab===appState.subjectTab))appState.subjectTab=tabs[0][0];
@@ -6529,7 +6530,7 @@ async function renderSubjectView(v){
         <div class="subject-page-copy">
           
           <h1 class="subject-page-title">${appState.subject==='urinalysis'?'Urinalysis /<br><span style="white-space:nowrap">Body Fluids</span>':esc(s.name).replace('/', '/<wbr>')}</h1>
-          ${key==='para_myco'?'<p class="subject-page-caption">Microbiology includes mycobacteriology, virology, parasitology, and mycology.</p>':''}
+          ${key==='para_myco'?'<p class="subject-page-caption">Book questions are in Microbiology. Review images and the study outline here.</p>':key==='microbiology'?'<p class="subject-page-caption">Includes parasitology and mycology questions from the book.</p>':''}
         </div>
         ${key==='para_myco'&&isAdmin?`<label style="margin-left:auto;cursor:pointer" aria-label="Update subject icon">📷<input type="file" accept="image/*" style="display:none" onchange="handleSubjectIconFile(event,'para_myco');setTimeout(()=>renderView(),600)"></label>`:''}
       </div>
@@ -8514,11 +8515,7 @@ async function renderGenericImages(el){
   let data;
   try{
     if(appState.subject==='para_myco'){
-      const [r1,r2]=await Promise.all([
-        fetchRowsWithRetry(()=>sb.from('mlsboc_images').select('*').eq('subject','parasitology').order('created_at'),3,true),
-        fetchRowsWithRetry(()=>sb.from('mlsboc_images').select('*').eq('subject','mycology').order('created_at'),3,true)
-      ]);
-      data=[...r1,...r2];
+      data=await fetchRowsWithRetry(()=>sb.from('mlsboc_images').select('*').in('subject',['para_myco','parasitology','mycology']).order('created_at'),3,true);
     }else{
       data=await fetchRowsWithRetry(()=>sb.from('mlsboc_images').select('*').eq('subject',appState.subject).order('created_at'),3,true);
     }
@@ -8530,8 +8527,8 @@ async function renderGenericImages(el){
 
   el.innerHTML=`
     <div class="flex-center gap-8 mb-16 flex-wrap">
-      ${valid.length?`<button class="btn btn-primary btn-sm" onclick="startGenericImgQuiz()">⚡ Image Quiz Mode</button>`:''}
-      ${valid.length?`<button class="btn btn-ghost btn-sm" onclick="startGenericFlashcard()">🃏 Flashcards</button>`:''}
+      ${appState.subject!=='para_myco'&&valid.length?`<button class="btn btn-primary btn-sm" onclick="startGenericImgQuiz()">⚡ Image Quiz Mode</button>`:''}
+      ${appState.subject!=='para_myco'&&valid.length?`<button class="btn btn-ghost btn-sm" onclick="startGenericFlashcard()">🃏 Flashcards</button>`:''}
       ${isAdmin?`<div class="ml-auto">${adminImageControls()}</div>`:''}
     </div>
     ${!data||!data.length?'<div class="empty">No images yet for this subject.</div>':''}
