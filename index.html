@@ -7542,6 +7542,17 @@ function sortQuestionsForAdmin(questions){
     return String(a.created_at||'').localeCompare(String(b.created_at||''));
   });
 }
+function sortNeedsCorrectionQuestions(questions){
+  const groups=new Map();
+  for(const question of questions){
+    const subject=question.subject||question._subject||'';
+    if(!groups.has(subject))groups.set(subject,[]);
+    groups.get(subject).push(question);
+  }
+  return [...groups.keys()]
+    .sort((a,b)=>subjectLabel(a).localeCompare(subjectLabel(b)))
+    .flatMap(subject=>sortQuestionsForAdmin(groups.get(subject)));
+}
 async function loadCurrentQuizQuestions(){
   const rows=await fetchQuizSubjectPool(appState.subject);
   return sortQuestionsForAdmin(rows.map(q=>({...q,_subject:q.subject})));
@@ -7596,9 +7607,9 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
         <span class="tag tag-info ml-auto">${questions.length} total</span>
       </div>
       <details class="needs-correction-queue">
-        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} across all subjects · open to see what needs fixing</summary>
+        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} across all subjects · sorted by subject and book question number</summary>
         <div class="needs-correction-list">
-          ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?correctionQueue.map((q,i)=>renderQuizQuestionRow(q,i,true)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
+          ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?sortNeedsCorrectionQuestions(correctionQueue).map((q,i)=>renderQuizQuestionRow(q,i,true)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
         </div>
       </details>
       ${questions.length?`
