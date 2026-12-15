@@ -1365,6 +1365,14 @@ body.light-mode [style*="var(--bg3)"][style*="var(--border2)"][style*="padding:1
 .subject-flash-mode{border:1px solid var(--border);border-radius:10px;background:var(--bg2);color:var(--text2);padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer}
 .subject-flash-mode.is-active{border-color:var(--flash-accent);background:color-mix(in srgb,var(--flash-accent) 12%,var(--bg2));color:var(--flash-accent)}
 .subject-flash-mode:focus-visible{outline:2px solid var(--flash-accent);outline-offset:2px}
+.subject-flash-qa-modes{display:flex;gap:8px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--bg2)}
+.subject-flash-qa-mode{border:1px solid var(--border);border-radius:999px;background:var(--bg3);color:var(--text2);padding:7px 14px;font-size:12px;font-weight:800;cursor:pointer}
+.subject-flash-qa-mode.is-active{border-color:var(--flash-accent);background:color-mix(in srgb,var(--flash-accent) 12%,var(--bg2));color:var(--flash-accent)}
+.subject-flash-qa-mode:focus-visible{outline:2px solid var(--flash-accent);outline-offset:2px}
+.subject-flash-all{display:grid;gap:18px;max-width:1100px;margin:0 auto}
+.subject-flash-all-item{padding:14px;border:1px solid var(--border);border-radius:18px;background:var(--bg3)}
+.subject-flash-all-number{font-size:12px;font-weight:850;color:var(--flash-accent);margin:0 0 10px}
+.subject-flash-all-item .subject-flash-panel{min-height:210px;padding:18px}
 .subject-flash-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:1100px;margin:0 auto}
 .subject-flash-panel{min-width:0;min-height:320px;padding:24px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;border:1px solid color-mix(in srgb,var(--flash-accent) 30%,var(--border));border-radius:18px;background:var(--bg2);box-shadow:0 12px 28px rgba(18,35,74,.07);overflow-wrap:anywhere}
 .subject-flash-panel .subject-flash-label{align-self:flex-start}
@@ -4178,7 +4186,7 @@ let appState = {
   uaImgMode:'browse',
   uaQuizItems:[], uaQuizIdx:0, uaQuizAns:[], uaQuizDone:false,
   imgFlashItems:[], imgFlashIdx:0, imgFlashFlipped:false, imgFlashMode:false,
-  subjectFlashItems:[], subjectFlashIdx:0, subjectFlashFlipped:false, subjectFlashMode:'flip', subjectFlashSubject:null, subjectFlashSignature:'',
+  subjectFlashItems:[], subjectFlashIdx:0, subjectFlashFlipped:false, subjectFlashMode:'flip', subjectFlashQaView:'one', subjectFlashSubject:null, subjectFlashSignature:'',
   // class material
   classView:null, // null=subject list, 'subject', 'set', 'quiz', 'flashcard'
   classSubject:null, classSet:null,
@@ -6439,7 +6447,7 @@ async function loadAttemptsHome(){
 function goSubject(key){
   appState.studySection=null;
   stopQuizMusic(false);
-  appState.subjectFlashItems=[];appState.subjectFlashIdx=0;appState.subjectFlashFlipped=false;appState.subjectFlashSubject=null;appState.subjectFlashSignature='';
+  appState.subjectFlashItems=[];appState.subjectFlashIdx=0;appState.subjectFlashFlipped=false;appState.subjectFlashQaView='one';appState.subjectFlashSubject=null;appState.subjectFlashSignature='';
   if(key==='para_myco'||key==='parasitology'||key==='mycology'){appState.view='subject';appState.subject='para_myco';appState.subjectTab='outline';appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;renderView();return;}
   appState.view='subject';appState.subject=key;appState.subjectTab='outline';
   appState.quizQ=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;
@@ -6506,11 +6514,11 @@ async function renderSubjectView(v){
   }
   if(appState.view!=='subject'||appState.subject!==key)return;
   const tabs=[
-    ...(STUDY_OUTLINES[key]?[['outline','Study Outline']]:[]),
     ...(availability.images?[['images','Learn by Images']]:[]),
     ...(key==='microbiology'?[['visualAids','Visual Aids']]:[]),
     ['flashcards','Flashcards'],['quiz','Quiz'],
-    ...(availability.cases?[['cases','Cases']]:[])
+    ...(availability.cases?[['cases','Cases']]:[]),
+    ...(STUDY_OUTLINES[key]?[['outline','Study Outline']]:[])
   ];
   if(!tabs.some(([tab])=>tab===appState.subjectTab))appState.subjectTab=tabs[0][0];
   v.innerHTML=`
@@ -7102,6 +7110,15 @@ function subjectFlashMedia(q){
   return `<span class="subject-flash-media">${urls.map((url,index)=>`<button type="button" class="subject-flash-media-button" onclick="event.stopPropagation();openQuestionMediaZoom('${jsAttr(url)}')" aria-label="Open flashcard image ${index+1} full size"><img src="${esc(url)}" alt="Flashcard visual ${index+1}" loading="lazy"></button>`).join('')}</span>`;
 }
 
+function renderSubjectFlashQaPair(q){
+  const questionText=questionPlainText(q);
+  const answerText=subjectFlashAnswer(q);
+  return `<div class="subject-flash-pair">
+    <div class="subject-flash-panel"><span class="subject-flash-label">Question</span>${subjectFlashMedia(q)}<div class="subject-flash-question${subjectFlashLengthClass(questionText)}">${escNL(questionText)}</div></div>
+    <div class="subject-flash-panel"><span class="subject-flash-label">Answer</span><div class="subject-flash-answer${subjectFlashLengthClass(answerText)}">${escNL(answerText)}</div></div>
+  </div>`;
+}
+
 function renderSubjectFlashcards(){
   const items=appState.subjectFlashItems||[];
   if(!items.length)return '';
@@ -7112,20 +7129,27 @@ function renderSubjectFlashcards(){
   const questionText=questionPlainText(q);
   const answerText=subjectFlashAnswer(q);
   const sideBySide=appState.subjectFlashMode==='side-by-side';
+  const showAll=sideBySide&&appState.subjectFlashQaView==='all';
   return `<section id="subject-flashcards" class="subject-flash-section" style="--flash-accent:${homeSubjectColor(appState.subject)}">
     <header class="subject-flash-head">
-      <div><h3 class="subject-flash-title">Question Flashcards</h3><div class="subject-flash-sub">${sideBySide?'Read the question and answer together.':'Tap the card to reveal the correct answer.'}</div></div>
-      <span class="subject-flash-count">${items.length} cards</span>
+      <div><h3 class="subject-flash-title">Question Flashcards</h3><div class="subject-flash-sub">${showAll?'Review every question and answer in book order.':sideBySide?'Read the question and answer together.':'Tap the card to reveal the correct answer.'}</div></div>
+      <span class="subject-flash-count">${items.length} ${showAll?'questions':'cards'}</span>
     </header>
     <nav class="subject-flash-modes" aria-label="Flashcard views">
       <button type="button" class="subject-flash-mode${sideBySide?'':' is-active'}" aria-pressed="${!sideBySide}" onclick="subjectFlashSetMode('flip')">Flip Cards</button>
       <button type="button" class="subject-flash-mode${sideBySide?' is-active':''}" aria-pressed="${sideBySide}" onclick="subjectFlashSetMode('side-by-side')">Q &amp; A Side by Side</button>
     </nav>
+    ${sideBySide?`<nav class="subject-flash-qa-modes" aria-label="Q and A display">
+      <button type="button" class="subject-flash-qa-mode${showAll?'':' is-active'}" aria-pressed="${!showAll}" onclick="subjectFlashSetQaView('one')">One by one</button>
+      <button type="button" class="subject-flash-qa-mode${showAll?' is-active':''}" aria-pressed="${showAll}" onclick="subjectFlashSetQaView('all')">Show All</button>
+    </nav>`:''}
     <div class="subject-flash-body">
-      ${sideBySide?`<div class="subject-flash-pair">
-        <div class="subject-flash-panel"><span class="subject-flash-label">Question</span>${subjectFlashMedia(q)}<div class="subject-flash-question${subjectFlashLengthClass(questionText)}">${escNL(questionText)}</div></div>
-        <div class="subject-flash-panel"><span class="subject-flash-label">Answer</span><div class="subject-flash-answer${subjectFlashLengthClass(answerText)}">${escNL(answerText)}</div></div>
-      </div>`:`<div class="subject-flash-scene">
+      ${showAll?`<div class="subject-flash-all">
+        ${sortQuestionsForAdmin(items).map((item,i)=>`<article class="subject-flash-all-item">
+          <div class="subject-flash-all-number">Question ${quizBookOrderNumber(item,i)} of ${items.length}</div>
+          ${renderSubjectFlashQaPair(item)}
+        </article>`).join('')}
+      </div>`:sideBySide?renderSubjectFlashQaPair(q):`<div class="subject-flash-scene">
         <div id="subject-flash-card" class="subject-flash-card${flipped?' is-flipped':''}" role="button" tabindex="0" onclick="subjectFlashFlip()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();subjectFlashFlip()}" aria-label="Flip question flashcard">
           <span class="subject-flash-face subject-flash-front">
             <span class="subject-flash-label">Question</span>
@@ -7140,12 +7164,12 @@ function renderSubjectFlashcards(){
           </span>
         </div>
       </div>`}
-      <div class="subject-flash-controls">
+      ${showAll?'':`<div class="subject-flash-controls">
         <button type="button" class="btn btn-ghost" onclick="subjectFlashGo(-1)" ${idx===0?'disabled':''}>← Previous</button>
         <div class="subject-flash-progress">${idx+1} of ${items.length}</div>
         <button type="button" class="btn btn-primary" onclick="subjectFlashGo(1)" ${idx===items.length-1?'disabled':''}>Next →</button>
       </div>
-      <div class="subject-flash-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="subjectFlashShuffle()">↻ Shuffle cards</button></div>
+      <div class="subject-flash-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="subjectFlashShuffle()">↻ Shuffle cards</button></div>`}
     </div>
   </section>`;
 }
@@ -7167,6 +7191,11 @@ function subjectFlashFlip(){
 function subjectFlashSetMode(mode){
   appState.subjectFlashMode=mode==='side-by-side'?'side-by-side':'flip';
   appState.subjectFlashFlipped=false;
+  refreshSubjectFlashcards();
+}
+
+function subjectFlashSetQaView(view){
+  appState.subjectFlashQaView=view==='all'?'all':'one';
   refreshSubjectFlashcards();
 }
 
