@@ -7630,8 +7630,45 @@ async function loadNeedsCorrectionQuestions(){
   }
 }
 
+function captureQuestionBankPosition(button,id){
+  const list=document.querySelector('[data-question-bank-list]');
+  const row=button?.closest('[data-bank-question-id]')||
+    [...document.querySelectorAll('[data-bank-question-id]')].find(item=>item.dataset.bankQuestionId===id&&!item.closest('.needs-correction-queue'));
+  return {
+    subject:appState.subject,
+    scrollX:window.scrollX,
+    scrollY:window.scrollY,
+    listScrollTop:list?.scrollTop||0,
+    queueOpen:!!document.querySelector('.needs-correction-queue')?.open,
+    id,
+    inList:!!row&&!!list?.contains(row),
+    rowTop:row?.getBoundingClientRect().top
+  };
+}
+
+async function renderQuestionBankAtPosition(position){
+  await renderTab();
+  if(!position||appState.subject!==position.subject||appState.subjectTab!=='quiz')return;
+  const queue=document.querySelector('.needs-correction-queue');
+  if(queue)queue.open=position.queueOpen;
+  const list=document.querySelector('[data-question-bank-list]');
+  if(list)list.scrollTop=position.listScrollTop;
+  window.scrollTo(position.scrollX,position.scrollY);
+  requestAnimationFrame(()=>{
+    if(appState.subject!==position.subject||appState.subjectTab!=='quiz')return;
+    const currentList=document.querySelector('[data-question-bank-list]');
+    if(currentList)currentList.scrollTop=position.listScrollTop;
+    window.scrollTo(position.scrollX,position.scrollY);
+    if(position.inList&&position.rowTop!=null&&currentList){
+      const row=[...currentList.querySelectorAll('[data-bank-question-id]')].find(item=>item.dataset.bankQuestionId===position.id);
+      if(row)currentList.scrollTop+=row.getBoundingClientRect().top-position.rowTop;
+    }
+  });
+}
+
 async function markQuestionSourceReviewed(id,button){
   if(!isAdmin||!id||!sb)return;
+  const position=captureQuestionBankPosition(button,id);
   if(button)button.disabled=true;
   const {data,error}=await sb.from('mlsboc_questions').update({source_review:false}).eq('id',id).select('id,source_review').single();
   if(error||!data){
@@ -7642,11 +7679,12 @@ async function markQuestionSourceReviewed(id,button){
   for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool]){
     for(const question of list||[])if(question.id===id)question.source_review=false;
   }
-  renderTab();
+  await renderQuestionBankAtPosition(position);
 }
 
 async function toggleQuestionNeedsCorrection(id,needsCorrection,button){
   if(!id||!sb)return;
+  const position=captureQuestionBankPosition(button,id);
   let correctionNote='';
   if(needsCorrection){
     const entered=window.prompt('What needs correction? Describe the issue so the admin knows what to fix.');
@@ -7660,7 +7698,7 @@ async function toggleQuestionNeedsCorrection(id,needsCorrection,button){
   for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool,appState.subjectFlashItems]){
     for(const question of list||[])if(question.id===id){question.needs_correction=data.needs_correction;question.correction_notes=data.correction_notes;}
   }
-  if(isAdmin&&appState.view==='subject'&&appState.subjectTab==='quiz'&&!appState.quizStarted){renderTab();return;}
+  if(isAdmin&&appState.view==='subject'&&appState.subjectTab==='quiz'&&!appState.quizStarted){await renderQuestionBankAtPosition(position);return;}
   if(button?.isConnected){
     button.classList.toggle('is-flagged',data.needs_correction);
     button.setAttribute('aria-pressed',String(data.needs_correction));
@@ -7690,7 +7728,7 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
         </div>
       </details>
       ${questions.length?`
-        <div style="display:grid;gap:10px;max-height:560px;overflow:auto;padding-right:4px">
+        <div data-question-bank-list style="display:grid;gap:10px;max-height:560px;overflow:auto;padding-right:4px">
           ${questions.map((q,i)=>renderQuizQuestionRow(q,i)).join('')}
         </div>
       `:'<div class="empty" style="margin:0">No questions yet. Add one above or import a CSV.</div>'}
@@ -7700,10 +7738,10 @@ function renderQuizQuestionBank(questions,correctionQueue=[]){
 
 function renderCorrectionQueueItem(q){
   return `
-    <div class="card-sm" style="padding:10px 12px">
+    <div class="card-sm" data-bank-question-id="${esc(q.id)}" style="padding:10px 12px">
       <div class="flex-center gap-8 flex-wrap">
         <strong>${esc(subjectLabel(q.subject))} · #${quizBookOrderNumber(q,0)}</strong>
-        <button class="btn btn-ghost btn-xs ml-auto" onclick="openQuizQuestionEditor('${q.id}')">Edit</button>
+        <button class="btn btn-ghost btn-xs ml-auto" onclick="openQuizQuestionEditor('${q.id}',this)">Edit</button>
         <button class="btn btn-ghost btn-xs" onclick="toggleQuestionNeedsCorrection('${q.id}',false,this)">Mark corrected</button>
       </div>
       <div class="text-muted text-sm mt-4">${esc(cleanQuestionText(q)).slice(0,180)}</div>
@@ -7726,7 +7764,7 @@ function renderQuizQuestionRow(q,i,showSubject=false){
   const explanation=quizBookExplanation(q);
   const hasExplanation=!!explanation;
   return `
-    <div class="card-sm${q.source_review?' source-review-row':''}${q.needs_correction?' needs-correction-row':''}" style="border-left:4px solid ${q.source_review?'#c58d00':q.needs_correction?'var(--warn)':'var(--accent)'};padding:12px">
+    <div class="card-sm${q.source_review?' source-review-row':''}${q.needs_correction?' needs-correction-row':''}" data-bank-question-id="${esc(q.id)}" style="border-left:4px solid ${q.source_review?'#c58d00':q.needs_correction?'var(--warn)':'var(--accent)'};padding:12px">
       <div class="flex-center gap-8 mb-8 flex-wrap">
         <span style="font-family:var(--mono);font-size:11px;color:var(--text3);font-weight:700">#${quizBookOrderNumber(q,i)}</span>
         ${sourceLabel?`<span class="tag tag-info">${esc(sourceLabel)}</span>`:''}
@@ -7736,7 +7774,7 @@ function renderQuizQuestionRow(q,i,showSubject=false){
         <span class="tag tag-success">Answer ${String(correct).toUpperCase()}</span>
         <span class="tag ${hasExplanation?'tag-success':'tag-warn'}">${hasExplanation?'Explanation added':'Explanation missing'}</span>
         ${isAdmin?`<div class="flex gap-6 ml-auto">
-          <button class="btn btn-ghost btn-xs" onclick="openQuizQuestionEditor('${q.id}')">Edit</button>
+          <button class="btn btn-ghost btn-xs" onclick="openQuizQuestionEditor('${q.id}',this)">Edit</button>
           ${q.source_review?`<button class="btn btn-ghost btn-xs" onclick="markQuestionSourceReviewed('${q.id}',this)">Mark reviewed</button>`:''}
           ${q.needs_correction?`<button class="btn btn-ghost btn-xs" onclick="toggleQuestionNeedsCorrection('${q.id}',false,this)">Mark corrected</button>`:''}
           <button class="btn btn-danger btn-xs" onclick="deleteQuizQuestion('${q.id}')">Delete</button>
@@ -7762,8 +7800,9 @@ function renderQuizQuestionRow(q,i,showSubject=false){
   `;
 }
 
-async function openQuizQuestionEditor(id){
+async function openQuizQuestionEditor(id,button){
   if(!isAdmin)return;
+  const position=captureQuestionBankPosition(button,id);
   const modal=document.getElementById('question-edit-modal');
   const body=document.getElementById('question-edit-modal-body');
   if(!modal||!body)return;
@@ -7778,6 +7817,7 @@ async function openQuizQuestionEditor(id){
   const tableEdit=q.subject==='blood_bank'?extractEditableQuizTable(q):{question:cleanQuestionText(q),table:null};
   window._quizQuestionEdit={
     id:q.id,
+    position,
     subject:q.subject,
     table:tableEdit.table,
     media:questionMediaUrls(q),
@@ -8033,8 +8073,9 @@ async function saveQuizQuestionEdit(){
   for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool,appState.subjectFlashItems]){
     for(const item of list||[])if(item.id===saved.id)Object.assign(item,saved);
   }
+  const position=editState.position;
   closeQuizQuestionEditor();
-  renderTab();
+  await renderQuestionBankAtPosition(position);
 }
 
 async function deleteQuizQuestion(id){
