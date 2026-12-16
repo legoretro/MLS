@@ -1414,6 +1414,8 @@ body.light-mode [style*="var(--bg3)"][style*="var(--border2)"][style*="padding:1
 .subject-flash-media{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;margin:0 0 14px;flex-wrap:wrap}
 .subject-flash-media-button{border:1px solid color-mix(in srgb,var(--flash-accent) 34%,var(--border));border-radius:12px;background:var(--bg2);padding:5px;cursor:zoom-in;box-shadow:0 7px 16px rgba(18,35,74,.10)}
 .subject-flash-media-button img{display:block;max-width:210px;max-height:132px;width:auto;height:auto;object-fit:contain;border-radius:8px}
+.subject-flash-media--blood_bank .subject-flash-media-button img{max-width:168px;max-height:106px}
+@media(max-width:620px){.subject-flash-media--blood_bank .subject-flash-media-button img{max-width:120px;max-height:77px}.subject-flash-front:has(.is-xlong) .subject-flash-media--blood_bank .subject-flash-media-button img{max-width:101px;max-height:58px}}
 .subject-flash-hint{font-size:11px;color:var(--text3);margin-top:16px}
 .subject-flash-controls{display:grid;grid-template-columns:auto minmax(100px,1fr) auto;align-items:center;gap:10px;max-width:680px;margin:14px auto 0}
 .subject-flash-controls .btn{justify-content:center;min-height:40px}
@@ -1587,6 +1589,10 @@ body:not(.light-mode) .bbq-question{color:var(--text);background:rgba(20,23,32,.
   padding:8px;
   box-shadow:0 12px 28px rgba(22,34,74,.14);
 }
+.question-media--blood_bank{max-width:min(100%,656px)}
+.question-media--blood_bank img{max-height:352px}
+.global-question-result .question-media--blood_bank .question-media-zoom{max-width:368px}
+.global-question-result .question-media--blood_bank img{max-height:184px}
 body:not(.light-mode) .question-media img{border-color:rgba(255,255,255,.18)}
 .question-media-zoom{
   display:block;
@@ -7132,7 +7138,8 @@ function subjectFlashLengthClass(text){
 function subjectFlashMedia(q){
   const urls=questionMediaUrls(q);
   if(!urls.length)return '';
-  return `<span class="subject-flash-media">${urls.map((url,index)=>`<button type="button" class="subject-flash-media-button" onclick="event.stopPropagation();openQuestionMediaZoom('${jsAttr(url)}')" aria-label="Open flashcard image ${index+1} full size"><img src="${esc(url)}" alt="Flashcard visual ${index+1}" loading="lazy"></button>`).join('')}</span>`;
+  const subject=String(q?._subject||q?.subject||appState.subject||'').replace(/[^a-z0-9_-]/gi,'');
+  return `<span class="subject-flash-media subject-flash-media--${subject}">${urls.map((url,index)=>`<button type="button" class="subject-flash-media-button" onclick="event.stopPropagation();openQuestionMediaZoom('${jsAttr(url)}')" aria-label="Open flashcard image ${index+1} full size"><img src="${esc(url)}" alt="Flashcard visual ${index+1}" loading="lazy"></button>`).join('')}</span>`;
 }
 
 function renderSubjectFlashCorrection(q){
@@ -16868,7 +16875,8 @@ function renderStructuredQuizQuestion(qOrText){
 function renderQuestionMedia(qOrText){
   const urls=questionMediaUrls(qOrText);
   if(!urls.length)return '';
-  return `<div class="question-media">${urls.map((url,i)=>`<button class="question-media-zoom" type="button" onclick="openQuestionMediaZoom('${jsAttr(url)}')" aria-label="Open image full size"><img src="${esc(url)}" alt="Question visual ${i+1}" loading="lazy"></button>`).join('')}</div>`;
+  const subject=String(qOrText?._subject||qOrText?.subject||appState.subject||'').replace(/[^a-z0-9_-]/gi,'');
+  return `<div class="question-media question-media--${subject}">${urls.map((url,i)=>`<button class="question-media-zoom" type="button" onclick="openQuestionMediaZoom('${jsAttr(url)}')" aria-label="Open image full size"><img src="${esc(url)}" alt="Question visual ${i+1}" loading="lazy"></button>`).join('')}</div>`;
 }
 
 function openQuestionMediaZoom(url){
