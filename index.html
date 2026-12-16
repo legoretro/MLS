@@ -1046,6 +1046,25 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
 .missed-q{font-size:13px;color:var(--text);margin-bottom:6px}
 .missed-a{font-size:12px;color:var(--success);font-family:var(--mono)}
 .missed-wrong{font-size:12px;color:var(--danger);font-family:var(--mono)}
+.exam-review-results{scroll-margin-top:18px;margin-top:18px}
+.exam-review-heading{font-size:18px;font-weight:800;color:var(--text);margin-bottom:10px}
+.exam-review-modes,.exam-review-subject-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.exam-review-subject-tabs{padding-bottom:12px;border-bottom:1px solid var(--border)}
+.exam-review-subject-tab{border:1px solid var(--border);border-radius:999px;background:var(--bg3);color:var(--text2);padding:7px 12px;font-size:12px;font-weight:750;cursor:pointer}
+.exam-review-subject-tab.is-active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--bg2));color:var(--accent)}
+.exam-review-subject-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.exam-review-group{margin:18px 0 24px}
+.exam-review-group h3{font-size:15px;color:var(--text);margin:0 0 10px}
+.exam-review-item{padding:17px;margin-bottom:12px}
+.exam-review-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--text2);margin-bottom:10px}
+.exam-review-status{font-size:11px;font-weight:800;border-radius:999px;padding:4px 9px}
+.exam-review-status.is-correct{background:color-mix(in srgb,var(--success) 15%,var(--bg2));color:var(--success)}
+.exam-review-status.is-incorrect{background:color-mix(in srgb,var(--danger) 15%,var(--bg2));color:var(--danger)}
+.exam-review-status.is-unanswered{background:color-mix(in srgb,var(--warn) 15%,var(--bg2));color:var(--warn)}
+.exam-review-choices{font-size:12px;color:var(--text2);margin:9px 0}
+.exam-review-choices summary{cursor:pointer;font-weight:700}
+.exam-review-choices>div{padding:4px 0 0 12px}
+
 
 /* Attempts */
 .attempt-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px}
@@ -4159,7 +4178,7 @@ let appState = {
   quizQ:[], quizPool:[], quizMasteryQ:[], quizRetryRound:0, quizIdx:0, quizAns:[], quizStarted:false, quizDone:false, quizAllSelected:false,
   monsterSelected:[], monsterCounts:{}, monsterCountsLoaded:false,
   allQ:[], allPool:[], allMasteryQ:[], allRetryRound:0, allIdx:0, allAns:[], allPending:null, allStarted:false, allDone:false, allReviewUnlocked:false,
-  allTimer:null, allSeconds:0,
+  allTimer:null, allSeconds:0, examReviewMode:'missed', examReviewSubject:'all',
   attempts:[],
   // microbiology cases
   microCasesPage:null, // null=landing, 'gram_positive','gram_negative'
@@ -6455,7 +6474,7 @@ function goSubject(key){
   appState.hemeImgPage=null;appState.hemeImgMode='browse';
   renderView();
 }
-function goAll(){appState.view='all';appState.allStarted=false;appState.allDone=false;appState.allReviewUnlocked=false;appState.allQ=[];appState.allPool=[];appState.allMasteryQ=[];appState.allRetryRound=0;appState.allAns=[];appState.allPending=null;appState.allIdx=0;appState.allSeconds=0;clearInterval(appState.allTimer);renderView();}
+function goAll(){appState.view='all';appState.allStarted=false;appState.allDone=false;appState.allReviewUnlocked=false;appState.allQ=[];appState.allPool=[];appState.allMasteryQ=[];appState.allRetryRound=0;appState.allAns=[];appState.allPending=null;appState.allIdx=0;appState.allSeconds=0;appState.examReviewMode='missed';appState.examReviewSubject='all';clearInterval(appState.allTimer);renderView();}
 function resetMonsterMixQuiz(render=true){
   appState.quizQ=[];appState.quizPool=[];appState.quizMasteryQ=[];appState.quizRetryRound=0;appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=false;appState.quizDone=false;appState.quizAllSelected=false;
   appState.subject='monster_mix';appState.subjectTab='quiz';
@@ -8152,6 +8171,72 @@ function quizResultSnapshot(isAll){
   return {qs,ans,missed,currentCorrect,masteryQ,masteryTotal,mastered,pct,remainingKeys};
 }
 
+const EXAM_REVIEW_SUBJECT_ORDER=['blood_bank','clinical_chemistry','hematology','microbiology','parasitology','mycology','urinalysis','immunology','lab_operations'];
+function examReviewEntries(qs,ans){
+  return (qs||[]).map((q,index)=>{
+    const given=ans?.[index]||null;
+    const result=given===q.correct_answer?'Correct':!given?'Unanswered':'Incorrect';
+    return {q,given,index,result,subject:q.subject||'unknown'};
+  });
+}
+function examReviewSubjectRank(subject){
+  const rank=EXAM_REVIEW_SUBJECT_ORDER.indexOf(subject);
+  return rank<0?99:rank;
+}
+function setExamReviewMode(mode){
+  appState.examReviewMode=mode==='all'?'all':'missed';
+  const el=document.getElementById('all-results');
+  if(el)renderQuizResults(el,true);
+  document.getElementById('exam-review-results')?.scrollIntoView({block:'start'});
+}
+function setExamReviewSubject(subject){
+  appState.examReviewSubject=subject||'all';
+  const el=document.getElementById('all-results');
+  if(el)renderQuizResults(el,true);
+  document.getElementById('exam-review-results')?.scrollIntoView({block:'start'});
+}
+function renderExamReviewCard(entry){
+  const {q,given,index,result,subject}=entry;
+  const givenText=given==='?'?'(answer unavailable in saved review)':given?(q['option_'+given]||given):'(unanswered)';
+  const sourceLabel=quizSourceLabel(q);
+  return `<div class="missed-item exam-review-item">
+    <div class="exam-review-item-head">
+      <strong>Exam Q${index+1} · ${esc(subjectDisplayName(subject))}${sourceLabel?' · '+esc(sourceLabel):''}</strong>
+      <span class="exam-review-status ${result==='Correct'?'is-correct':result==='Unanswered'?'is-unanswered':'is-incorrect'}">${result}</span>
+    </div>
+    <div class="missed-q">${renderQuestionWithMedia(q)}</div>
+    ${q.table_data&&tblHasContent(q.table_data)?`<div style="margin:6px 0">${renderDataTable(q.table_data,{small:true})}</div>`:''}
+    <details class="exam-review-choices"><summary>Show all answer choices</summary>
+      ${['a','b','c','d'].map(letter=>`<div><strong>${letter.toUpperCase()}.</strong> ${esc(q['option_'+letter]||'')}</div>`).join('')}
+    </details>
+    <div class="${result==='Correct'?'missed-a':'missed-wrong'}">Your answer: ${esc(givenText)}</div>
+    <div class="missed-a">Correct answer: ${esc(q['option_'+q.correct_answer]||'')}</div>
+    ${quizBookExplanation(q)?`<div class="explanation" style="white-space:pre-wrap">${escNL(quizBookExplanation(q))}</div>`:''}
+  </div>`;
+}
+function renderExamReviewSection(qs,ans){
+  const entries=examReviewEntries(qs,ans);
+  const mode=appState.examReviewMode==='all'?'all':'missed';
+  const selected=appState.examReviewSubject||'all';
+  const missedCount=entries.filter(entry=>entry.result!=='Correct').length;
+  const available=mode==='all'?entries:entries.filter(entry=>entry.result!=='Correct');
+  const subjects=[...new Set(entries.map(entry=>entry.subject))].sort((a,b)=>examReviewSubjectRank(a)-examReviewSubjectRank(b)||subjectDisplayName(a).localeCompare(subjectDisplayName(b)));
+  const shown=available.filter(entry=>selected==='all'||entry.subject===selected);
+  const grouped=subjects.map(subject=>[subject,shown.filter(entry=>entry.subject===subject)]).filter(([,items])=>items.length);
+  return `<section id="exam-review-results" class="exam-review-results">
+    <div class="exam-review-heading">Review exam questions</div>
+    <div class="exam-review-modes" aria-label="Answers to review">
+      <button type="button" class="btn btn-sm ${mode==='missed'?'btn-primary':'btn-ghost'}" aria-pressed="${mode==='missed'}" onclick="setExamReviewMode('missed')">Missed (${missedCount})</button>
+      <button type="button" class="btn btn-sm ${mode==='all'?'btn-primary':'btn-ghost'}" aria-pressed="${mode==='all'}" onclick="setExamReviewMode('all')">All answers (${entries.length})</button>
+    </div>
+    <div class="exam-review-subject-tabs" aria-label="Filter by subject">
+      <button type="button" class="exam-review-subject-tab${selected==='all'?' is-active':''}" aria-pressed="${selected==='all'}" onclick="setExamReviewSubject('all')">All subjects (${available.length})</button>
+      ${subjects.map(subject=>`<button type="button" class="exam-review-subject-tab${selected===subject?' is-active':''}" aria-pressed="${selected===subject}" onclick="setExamReviewSubject('${jsAttr(subject)}')">${esc(subjectDisplayName(subject))} (${available.filter(entry=>entry.subject===subject).length})</button>`).join('')}
+    </div>
+    ${grouped.length?grouped.map(([subject,items])=>`<div class="exam-review-group"><h3>${esc(subjectDisplayName(subject))} · ${items.length} ${mode==='all'?'questions':'missed'}</h3>${items.map(renderExamReviewCard).join('')}</div>`).join(''):'<div class="empty">No questions match this view.</div>'}
+  </section>`;
+}
+
 function renderQuizResults(el,isAll){
   const {qs,ans,missed,masteryQ,masteryTotal,mastered,pct,remainingKeys}=quizResultSnapshot(isAll);
   const timeStr=isAll?fmtTime(appState.allSeconds):'';
@@ -8191,7 +8276,7 @@ function renderQuizResults(el,isAll){
       <div class="stat-card"><div class="stat-num text-danger">${missed.length}</div><div class="stat-label">${isAll?'Missed':'Remaining'}</div></div>
       ${isAll?`<div class="stat-card"><div class="stat-num" style="color:var(--accent);font-size:16px">${timeStr}</div><div class="stat-label">Time</div></div>`:''}
     </div>
-    <div class="card-sm mb-12" style="background:color-mix(in srgb,${missed.length?'var(--warn)':'var(--success)'} 10%,transparent);border-color:${missed.length?'var(--warn)':'var(--success)'};font-size:12px;color:var(--text2)">${isAll?'Practice exam complete. This score is final for this attempt; review missed questions below.':missed.length?'Results update after every retry. Export Current Results saves only the questions you still missed.':'Every question in this set is now mastered.'}</div>
+    <div class="card-sm mb-12" style="background:color-mix(in srgb,${missed.length?'var(--warn)':'var(--success)'} 10%,transparent);border-color:${missed.length?'var(--warn)':'var(--success)'};font-size:12px;color:var(--text2)">${isAll?'Practice exam complete. This score is final for this attempt. Use the tabs below to review missed questions or every answer.':missed.length?'Results update after every retry. Export Current Results saves only the questions you still missed.':'Every question in this set is now mastered.'}</div>
     ${!missed.length?`<div class="card mb-16" style="border-color:color-mix(in srgb,var(--success) 55%,var(--border));background:color-mix(in srgb,var(--success) 9%,var(--bg2));text-align:center;padding:26px"><div style="font-size:34px;margin-bottom:7px">🎉</div><div style="font-size:21px;font-weight:850;color:var(--success)">${isAll?'Perfect score!':'Congratulations! You have mastered them all.'}</div><div style="margin-top:5px;font-size:13px;color:var(--text2)">${isAll?`${masteryTotal} of ${masteryTotal} questions correct.`:`${masteryTotal} of ${masteryTotal} questions mastered.`}</div></div>`:''}
     ${isAll?renderPracticeExamSubjectReport(subjStats,masteryTotal):''}
     ${isAll&&weakSubjects.length?`
@@ -8214,20 +8299,24 @@ function renderQuizResults(el,isAll){
       </div>`:''}
     <div class="flex gap-8 mb-16 flex-wrap">
       ${isAll?`<button class="btn btn-primary" onclick="startAllExam()">Retake Simulator</button>`:`<button class="btn btn-primary" onclick="${appState.view==='monster_mix'?'resetMonsterMixQuiz()':"switchTab('quiz')"}">New Quiz</button>`}
-      <button class="btn btn-warn" onclick="openResultsExportOptions(${isAll?'true':'false'})">📄 Export Current Results</button>
+      <button class="btn btn-warn" onclick="openResultsExportOptions(${isAll?'true':'false'})">📄 ${isAll?'Export Exam PDF':'Export Current Results'}</button>
       ${!isAll&&missed.length?`<button class="btn btn-success" onclick="retryMissedQuestions()">↻ Retry Missed</button>`:''}
+      ${isAll?`<button class="btn btn-ghost btn-sm" onclick="exportFullExamCSV()">📊 Export Full Exam CSV</button>`:''}
       ${isAll&&missed.length?`<button class="btn btn-ghost btn-sm" onclick="exportFromResults()">📊 Export Missed CSV</button>`:''}
     </div>
-    ${missed.length?`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Missed Questions (${missed.length})</div>`:''}
-    ${missed.map(({q,given})=>`
-      <div class="missed-item">
-        ${quizSourceLabel(q)?`<div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text3);margin-bottom:5px">${esc(quizSourceLabel(q))}</div>`:''}
-        <div class="missed-q">${renderQuestionWithMedia(q)}</div>
-        ${q.table_data&&tblHasContent(q.table_data)?`<div style="margin:6px 0">${renderDataTable(q.table_data,{small:true})}</div>`:''}
-        <div class="missed-wrong">Your answer: ${given?esc(q['option_'+given]):'(unanswered)'}</div>
-        <div class="missed-a">Correct: ${esc(q['option_'+q.correct_answer])}</div>
-        ${quizBookExplanation(q)?`<div class="explanation" style="white-space:pre-wrap">${escNL(quizBookExplanation(q))}</div>`:''}
-      </div>`).join('')}
+    ${isAll?renderExamReviewSection(qs,ans):`
+      ${missed.length?`<div style="font-size:14px;font-weight:600;margin-bottom:12px">Missed Questions (${missed.length})</div>`:''}
+      ${missed.map(({q,given})=>`
+        <div class="missed-item">
+          ${quizSourceLabel(q)?`<div style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text3);margin-bottom:5px">${esc(quizSourceLabel(q))}</div>`:''}
+          <div class="missed-q">${renderQuestionWithMedia(q)}</div>
+          ${q.table_data&&tblHasContent(q.table_data)?`<div style="margin:6px 0">${renderDataTable(q.table_data,{small:true})}</div>`:''}
+          <div class="missed-wrong">Your answer: ${given?esc(q['option_'+given]):'(unanswered)'}</div>
+          <div class="missed-a">Correct: ${esc(q['option_'+q.correct_answer])}</div>
+          ${quizBookExplanation(q)?`<div class="explanation" style="white-space:pre-wrap">${escNL(quizBookExplanation(q))}</div>`:''}
+        </div>`).join('')}
+    `}
+
   `;
 }
 
@@ -8251,25 +8340,31 @@ function openResultsExportOptions(isAll=false){
   if(!modal||!body)return;
   body.innerHTML=`
     <div class="flex-center gap-8 mb-16">
-      <div style="font-size:18px;font-weight:800;color:var(--text)">Export Current Results</div>
+      <div style="font-size:18px;font-weight:800;color:var(--text)">${isAll?'Export Practice Exam Results':'Export Current Results'}</div>
       <button class="btn btn-ghost btn-sm ml-auto" type="button" onclick="document.getElementById('condition-modal').classList.add('hidden')">✕</button>
     </div>
-    <div style="font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:14px">Choose whether the PDF should include the book explanations beneath each missed question.</div>
-    <label style="display:flex;align-items:flex-start;gap:11px;padding:13px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);cursor:pointer">
+    <div style="font-size:13px;color:var(--text2);line-height:1.55;margin-bottom:14px">${isAll?'Choose the full exam or missed questions only. The full PDF includes every question, all four choices, your answer, the correct answer, subject, and book reference.':'Choose whether the PDF should include the book explanations beneath each missed question.'}</div>
+    ${isAll?`<div class="form-group">
+      <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal"><input type="radio" name="results-export-scope" value="all" checked> Full exam: correct, incorrect, and unanswered</label>
+      <label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal"><input type="radio" name="results-export-scope" value="missed"> Missed questions only</label>
+    </div>`:''}
+    <label style="display:flex;align-items:flex-start;gap:11px;padding:13px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);cursor:pointer;text-transform:none;letter-spacing:normal">
       <input type="checkbox" id="results-export-explanations" checked style="width:18px;height:18px;flex:0 0 auto;margin-top:1px">
-      <span><strong style="display:block;color:var(--text);font-size:13px">Include explanations</strong><span style="display:block;color:var(--text3);font-size:12px;margin-top:3px">Uncheck for a shorter answer-review PDF.</span></span>
+      <span><strong style="display:block;color:var(--text);font-size:13px">Include explanations</strong><span style="display:block;color:var(--text3);font-size:12px;margin-top:3px">Uncheck for a shorter PDF.</span></span>
     </label>
     <div class="flex gap-8 mt-20">
       <button class="btn btn-ghost" type="button" onclick="document.getElementById('condition-modal').classList.add('hidden')">Cancel</button>
-      <button class="btn btn-primary" type="button" onclick="exportResultsPDF(${isAll?'true':'false'},document.getElementById('results-export-explanations').checked)">📄 Generate PDF</button>
+      <button class="btn btn-primary" type="button" onclick="exportResultsPDF(${isAll?'true':'false'},document.getElementById('results-export-explanations').checked,${isAll?'document.querySelector(\'input[name=&quot;results-export-scope&quot;]:checked\')?.value||\'all\'':'\'missed\''})">📄 Generate PDF</button>
     </div>`;
   modal.classList.remove('hidden');
 }
 
-function exportResultsPDF(isAll=false,includeExplanations=true){
+function exportResultsPDF(isAll=false,includeExplanations=true,scope='missed'){
   const {qs,ans,missed,masteryQ,masteryTotal,mastered,pct,remainingKeys}=quizResultSnapshot(isAll);
   if(!qs||!qs.length){alert('No quiz results to export yet.');return;}
   const timeStr=isAll?fmtTime(appState.allSeconds):'';
+  const fullExam=isAll&&scope==='all';
+  const exportEntries=sortedExamReviewEntries(examReviewEntries(qs,ans).filter(entry=>fullExam||entry.result!=='Correct'));
   try{
     const {jsPDF}=window.jspdf;
     const doc=new jsPDF({unit:'mm',format:'a4'});
@@ -8286,12 +8381,12 @@ function exportResultsPDF(isAll=false,includeExplanations=true){
     };
     doc.setFillColor(30,30,30);doc.rect(margin,y,cW,14,'F');
     doc.setFontSize(14);doc.setFont('helvetica','bold');doc.setTextColor(255,255,255);
-    doc.text(isAll?'Practice Exam - Current Results':'Subject Quiz - Current Results',margin+4,y+9);y+=18;
+    doc.text(isAll?(fullExam?'Practice Exam - Full Results':'Practice Exam - Missed Questions'):'Subject Quiz - Current Results',margin+4,y+9);y+=18;
     doc.setFillColor(245,245,245);doc.rect(margin,y,cW,20,'F');doc.setDrawColor(200,200,200);doc.rect(margin,y,cW,20,'S');
     doc.setFontSize(12);doc.setFont('helvetica','bold');doc.setTextColor(30,30,30);
-    doc.text(`Mastered: ${mastered}/${masteryTotal} (${pct}%)`,margin+4,y+7);
+    doc.text(`${isAll?'Correct':'Mastered'}: ${mastered}/${masteryTotal} (${pct}%)`,margin+4,y+7);
     doc.setFontSize(10);doc.setFont('helvetica','normal');doc.setTextColor(80,80,80);
-    doc.text(`Still missed: ${missed.length}   |   Date: ${new Date().toLocaleDateString()}`,margin+4,y+13);
+    doc.text(`${isAll?'Missed':'Still missed'}: ${missed.length}   |   Date: ${new Date().toLocaleDateString()}`,margin+4,y+13);
     if(isAll)doc.text(`Time: ${timeStr}`,margin+cW-4,y+13,{align:'right'});
     y+=25;
     doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(80,80,100);
@@ -8322,22 +8417,32 @@ function exportResultsPDF(isAll=false,includeExplanations=true){
       });
       y+=3;
     }
-    if(!missed.length){
+    if(!exportEntries.length){
       checkPage(24);
-      writeText('Congratulations! You have mastered all questions in this set.',{size:13,bold:true,color:[20,130,70]});
-      writeText('There are no missed questions remaining in these current results.',{size:10,color:[70,70,90]});
+      writeText('No missed questions in this result.',{size:12,bold:true,color:[20,130,70]});
       y+=5;
     }else{
-      writeText(`Current missed questions (${missed.length})`,{size:11,bold:true,color:[30,30,30]});
+      writeText(fullExam?`Full exam questions (${exportEntries.length})`:`Missed questions (${exportEntries.length})`,{size:11,bold:true,color:[30,30,30]});
       y+=2;
     }
-    missed.forEach(({q,given},i)=>{
-      checkPage(30);
+    let previousSubject='';
+    exportEntries.forEach(({q,given,index,result,subject},i)=>{
+      checkPage(fullExam?40:30);
+      if(isAll&&subject!==previousSubject){
+        previousSubject=subject;
+        writeText(subjectDisplayName(subject),{size:11,bold:true,color:[25,70,130],spaceAfter:2});
+      }
       const sourceLabel=quizSourceLabel(q);
-      writeText(`${i+1}. Missed${q.subject?' - '+String(q.subject).replace(/_/g,' '):''}${sourceLabel?' - '+sourceLabel:''}`,{size:9,bold:true,color:[180,40,40],spaceAfter:1});
+      writeText(`${fullExam?'Exam Q'+(index+1):(i+1)+'.'} - ${result} - ${subjectDisplayName(subject)}${sourceLabel?' - '+sourceLabel:''}`,{size:9,bold:true,color:result==='Correct'?[20,120,60]:[180,40,40],spaceAfter:1});
       writeText(questionPlainText(q),{size:9.5,bold:true,color:[20,20,20]});
-      writeText(`Your answer: ${given?String(q['option_'+given]||given):'(unanswered)'}`,{size:9,color:[70,70,70],indent:4,spaceAfter:1});
-      writeText(`Correct: ${String(q['option_'+q.correct_answer]||'')}`,{size:9,bold:true,color:[20,120,60],indent:4,spaceAfter:3});
+      if(fullExam){
+        ['a','b','c','d'].forEach(letter=>writeText(`${letter.toUpperCase()}. ${q['option_'+letter]||''}`,{size:8.5,color:[55,55,70],indent:4}));
+        const imageUrls=questionMediaUrls(q);
+        if(imageUrls.length)writeText(`Image URLs: ${imageUrls.join(' | ')}`,{size:8,color:[70,70,90],indent:4});
+      }
+      const givenText=given==='?'?'(answer unavailable in saved review)':given?String(q['option_'+given]||given):'(unanswered)';
+      writeText(`Your answer${given&&given!=='?'?' ('+String(given).toUpperCase()+')':''}: ${givenText}`,{size:9,color:[70,70,70],indent:4,spaceAfter:1});
+      writeText(`Correct (${String(q.correct_answer||'').toUpperCase()}): ${String(q['option_'+q.correct_answer]||'')}`,{size:9,bold:true,color:[20,120,60],indent:4,spaceAfter:3});
       if(includeExplanations&&quizBookExplanation(q)){
         writeText(`Explanation: ${quizBookExplanation(q)}`,{size:8.5,color:[70,70,90],indent:4,spaceAfter:3});
       }
@@ -8345,11 +8450,11 @@ function exportResultsPDF(isAll=false,includeExplanations=true){
     const tot=doc.internal.getNumberOfPages();
     for(let p=1;p<=tot;p++){
       doc.setPage(p);doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(150,150,150);
-      doc.text((isAll?'Practice Exam Current Results':'Subject Quiz Current Results')+' - Page '+p+' of '+tot,margin,pageH-8);
+      doc.text((isAll?(fullExam?'Practice Exam Full Results':'Practice Exam Missed Questions'):'Subject Quiz Current Results')+' - Page '+p+' of '+tot,margin,pageH-8);
       doc.text(new Date().toLocaleDateString(),pageW-margin,pageH-8,{align:'right'});
     }
     const subject=(isAll?'practice_exam_simulator':(appState.subject||'quiz')).replace(/[^a-z0-9_-]+/gi,'_');
-    doc.save((isAll?'':'boc_')+subject+'_current_results_'+new Date().toISOString().slice(0,10)+'.pdf');
+    doc.save((isAll?'':'boc_')+subject+(isAll?(fullExam?'_full_results_':'_missed_results_'):'_current_results_')+new Date().toISOString().slice(0,10)+'.pdf');
     document.getElementById('condition-modal')?.classList.add('hidden');
   }catch(err){alert('PDF export failed: '+err.message);}
 }
@@ -14806,6 +14911,7 @@ async function startAllExam(){
   appState.allQ=shuffle(selected);
   appState.allMasteryQ=appState.allQ.slice();
   appState.allRetryRound=0;
+  appState.examReviewMode='missed';appState.examReviewSubject='all';
   appState.allIdx=0;
   appState.allAns=Array(appState.allQ.length).fill(null);
   appState.allPending=null;
@@ -15017,13 +15123,30 @@ async function exportAttempt(attemptId){
   dlCSV(rows,'missed_'+attemptId.slice(0,8)+'.csv');
 }
 
-function exportFromResults(){
-  const qs=appState.allQ,ans=appState.allAns;
-  const rows=[['Question','Your Answer','Correct Answer','Subject']];
-  qs.forEach((q,i)=>{
-    if(ans[i]!==q.correct_answer)rows.push([csvEsc(q.question),csvEsc(q['option_'+(ans[i]||'?')]||'(unanswered)'),csvEsc(q['option_'+q.correct_answer]),q.subject]);
+function sortedExamReviewEntries(entries){
+  return [...entries].sort((a,b)=>examReviewSubjectRank(a.subject)-examReviewSubjectRank(b.subject)||subjectDisplayName(a.subject).localeCompare(subjectDisplayName(b.subject))||a.index-b.index);
+}
+function examResultsCSVRows(entries){
+  const rows=[['Exam question #','Subject','Book reference','Result','Question','Option A','Option B','Option C','Option D','Selected option','Your answer','Correct option','Correct answer','Explanation','Image URLs']];
+  sortedExamReviewEntries(entries).forEach(({q,given,index,result,subject})=>{
+    rows.push([
+      index+1,subjectDisplayName(subject),quizSourceLabel(q),result,questionPlainText(q),
+      q.option_a||'',q.option_b||'',q.option_c||'',q.option_d||'',
+      given&&given!=='?'?String(given).toUpperCase():'',given==='?'?'(answer unavailable in saved review)':given?(q['option_'+given]||given):'(unanswered)',
+      String(q.correct_answer||'').toUpperCase(),q['option_'+q.correct_answer]||'',quizBookExplanation(q),questionMediaUrls(q).join(' | ')
+    ]);
   });
-  dlCSV(rows,'missed_questions.csv');
+  return rows;
+}
+function exportFullExamCSV(){
+  const entries=examReviewEntries(appState.allQ,appState.allAns);
+  if(!entries.length){alert('No practice exam results to export yet.');return;}
+  dlCSV(examResultsCSVRows(entries),'practice_exam_full_results_'+new Date().toISOString().slice(0,10)+'.csv');
+}
+function exportFromResults(){
+  const entries=examReviewEntries(appState.allQ,appState.allAns).filter(entry=>entry.result!=='Correct');
+  if(!entries.length){alert('No missed questions to export.');return;}
+  dlCSV(examResultsCSVRows(entries),'practice_exam_missed_'+new Date().toISOString().slice(0,10)+'.csv');
 }
 
 async function reviewAttempt(idx){
@@ -15036,6 +15159,7 @@ async function reviewAttempt(idx){
   appState.allAns=qs.map(q=>(a.correct_ids||[]).includes(q.id)?q.correct_answer:'?');
   appState.allSeconds=a.time_seconds||0;
   appState.allDone=true;appState.view='all';
+  appState.examReviewMode='missed';appState.examReviewSubject='all';
   renderView();
 }
 async function reviewAttemptFromAll(idx){reviewAttempt(idx);}
