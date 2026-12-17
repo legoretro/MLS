@@ -2069,7 +2069,7 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .study-review-toolbar strong{font-size:15px;color:var(--text)}
 .study-review-toolbar span{font-size:12px;color:var(--text2)}
-.study-review-page{max-width:1000px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
+.study-review-page{width:90%;max-width:900px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
 .study-review-page canvas{display:block;width:100%;height:auto;background:#fff}
 .study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
@@ -6674,10 +6674,22 @@ async function renderTab(){
 }
 
 // The review book stays in the reader's browser. No PDF or page is uploaded.
-const STUDY_REVIEW_BLOOD_BANK_PDF_PAGE=245;
-const STUDY_REVIEW_BLOOD_BANK_BOOK_CARD=464;
+const STUDY_REVIEW_BLOOD_BANK_COVER_PAGE=244;
+const STUDY_REVIEW_BLOOD_BANK_FIRST_CARD=464;
+const STUDY_REVIEW_BLOOD_BANK_LAST_CARD=536;
+const STUDY_REVIEW_BLOOD_BANK_CARD_COUNT=STUDY_REVIEW_BLOOD_BANK_LAST_CARD-STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+2;
 const STUDY_REVIEW_EDITION_STORE_KEY='polansky-3e';
-const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false};
+const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false,cardIndex:0};
+function studyReviewBloodBankCard(){
+  const index=studyReviewState.cardIndex;
+  if(index===0)return {pdfPage:STUDY_REVIEW_BLOOD_BANK_COVER_PAGE,half:1,title:'Section 6 · Immunohematology',label:'Section cover'};
+  const bookCard=STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+index-1;
+  return {pdfPage:245+Math.floor((index-1)/2),half:(index-1)%2,title:index===1?'Criteria for Whole Blood Donors':bookCard>=535?'Immunohematology review questions':'Immunohematology review card',label:`Book card ${bookCard}`};
+}
+function moveStudyReviewCard(step){
+  studyReviewState.cardIndex=Math.max(0,Math.min(STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1,studyReviewState.cardIndex+step));
+  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+}
 function openStudyReviewStore(){
   return new Promise((resolve,reject)=>{
     if(!window.indexedDB){reject(new Error('Local storage is unavailable in this browser.'));return;}
@@ -6747,6 +6759,7 @@ async function loadStudyReviewPreview(file,remember=false){
     if(source.numPages!==328){await source.destroy();throw new Error('Select the supplied Quick Review Cards, 3rd edition PDF (328 PDF pages).');}
     if(studyReviewState.pdfDoc)await studyReviewState.pdfDoc.destroy();
     studyReviewState.pdfDoc=source;
+    studyReviewState.cardIndex=0;
     studyReviewState.fileName=file.name||'Quick Review Cards PDF';
     if(remember){
       try{await saveStudyReviewBook(file);}
@@ -6763,7 +6776,7 @@ function chooseStudyReviewPdf(input){
 }
 async function forgetStudyReviewPdf(){
   if(studyReviewState.pdfDoc)await studyReviewState.pdfDoc.destroy();
-  studyReviewState.pdfDoc=null;studyReviewState.fileName='';studyReviewState.error='';studyReviewState.restored=true;
+  studyReviewState.pdfDoc=null;studyReviewState.fileName='';studyReviewState.error='';studyReviewState.restored=true;studyReviewState.cardIndex=0;
   try{await removeStudyReviewBook();}catch(error){studyReviewState.error='Could not clear the saved PDF from this browser.';}
   renderTab();
 }
@@ -6771,7 +6784,8 @@ async function drawStudyReviewPage(){
   const canvas=document.getElementById('study-review-canvas');
   if(!canvas||!studyReviewState.pdfDoc)return;
   try{
-    const page=await studyReviewState.pdfDoc.getPage(STUDY_REVIEW_BLOOD_BANK_PDF_PAGE);
+    const card=studyReviewBloodBankCard();
+    const page=await studyReviewState.pdfDoc.getPage(card.pdfPage);
     if(!canvas.isConnected)return;
     const base=page.getViewport({scale:1});
     const cssWidth=Math.max(280,canvas.parentElement.clientWidth);
@@ -6779,7 +6793,9 @@ async function drawStudyReviewPage(){
     const viewport=page.getViewport({scale});
     // The scanned PDF places two printed cards on each PDF page.
     canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height*.5);
-    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+    const context=canvas.getContext('2d');
+    if(card.half)context.translate(0,-viewport.height*.5);
+    await page.render({canvasContext:context,viewport}).promise;
   }catch(error){
     const source=studyReviewState.pdfDoc;
     studyReviewState.pdfDoc=null;
@@ -6791,12 +6807,13 @@ async function drawStudyReviewPage(){
 function renderStudyReviewTab(el){
   const bloodBank=appState.subject==='blood_bank';
   const ready=bloodBank&&!!studyReviewState.pdfDoc;
+  const card=studyReviewBloodBankCard();
   el.innerHTML=`<div class="study-review-shell">
-    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One-card preview':'Coming next'}</span></div>
+    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One card at a time':'Coming next'}</span></div>
     <div class="study-review-book">
-      ${bloodBank?`<div class="study-review-toolbar"><div><strong>Criteria for Whole Blood Donors</strong><br><span>Book card ${STUDY_REVIEW_BLOOD_BANK_BOOK_CARD} · PDF page ${STUDY_REVIEW_BLOOD_BANK_PDF_PAGE}</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
-      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, book card ${STUDY_REVIEW_BLOOD_BANK_BOOK_CARD}"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Card 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
-        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Choose the PDF to see the card'):'One subject at a time'}</strong><p>${bloodBank?'Select <b>Quick Review Cards for MLS 3rd Edition.pdf</b> on this device. Each browser needs its own file selection. This preview shows Blood Bank card 464 only, and the PDF stays in your browser.':'The Blood Bank card is ready to preview. The remaining subjects will follow after you review its layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
+      ${bloodBank?`<div class="study-review-toolbar"><div><strong>${esc(card.title)}</strong><br><span>${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
+      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, ${esc(card.label)}"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span>Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
+        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Choose the PDF to see the cards'):'One subject at a time'}</strong><p>${bloodBank?'Select <b>Quick Review Cards for MLS 3rd Edition.pdf</b> on this device. Each browser needs its own file selection. The Blood Bank section starts on its cover and shows one card at a time. The PDF stays in your browser.':'The Blood Bank cards are ready. The remaining subjects will follow after you review the layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
       ${studyReviewState.error&&bloodBank?`<p class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:''}
     </div>
     <p class="study-review-foot">Source: Valerie Dietz Polansky and Nadine M. Lerret, <em>Quick Review Cards for Medical Laboratory Science</em>, 3rd ed., F. A. Davis Company, 2022. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
