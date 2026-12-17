@@ -2070,7 +2070,7 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-toolbar strong{font-size:15px;color:var(--text)}
 .study-review-toolbar span{font-size:12px;color:var(--text2)}
 .study-review-page{max-width:1000px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
-.study-review-page iframe{display:block;width:100%;height:min(72vh,700px);border:0;background:#fff}
+.study-review-page canvas{display:block;width:100%;height:auto;background:#fff}
 .study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
 .study-review-empty{display:grid;justify-items:center;gap:12px;text-align:center;padding:42px 20px;border:1px dashed var(--border2);border-radius:14px;background:var(--bg3)}
@@ -2080,7 +2080,7 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .study-review-foot{font-size:12px;color:var(--text2);line-height:1.5;margin:15px 2px 0}
 .study-review-error{color:var(--danger);font-size:13px;margin:10px 0}
-@media(max-width:620px){.study-review-book{padding:10px}.study-review-head h2{font-size:21px}.study-review-page iframe{height:min(56vh,460px)}.study-review-empty{padding:26px 14px}}
+@media(max-width:620px){.study-review-book{padding:10px}.study-review-head h2{font-size:21px}.study-review-empty{padding:26px 14px}}
 
 .subject-notebook,.subject-notebook h1,.subject-notebook h2,.subject-notebook h3{color:var(--text)}
 @media(max-width:700px){.rr-template-block{display:block}.rr-template-category{border-right:0;border-bottom:2px solid #111;padding:9px 10px}.rr-template-row{grid-template-columns:minmax(0,40%) minmax(0,30%) minmax(0,30%)}.rr-template-analyte,.rr-template-value{font-size:11px;padding:6px 5px;line-height:1.3}.rr-template-columns span{font-size:12px;padding:6px 4px;line-height:1.2}}
@@ -6675,7 +6675,7 @@ async function renderTab(){
 
 // The review book stays in the reader's browser. No PDF or page is uploaded.
 const STUDY_REVIEW_BLOOD_BANK_PDF_PAGE=440;
-const studyReviewState={pageUrl:'',fileName:'',loading:false,error:'',restored:false};
+const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false};
 function openStudyReviewStore(){
   return new Promise((resolve,reject)=>{
     if(!window.indexedDB){reject(new Error('Local storage is unavailable in this browser.'));return;}
@@ -6712,16 +6712,22 @@ async function removeStudyReviewBook(){
   });}finally{db.close();}
 }
 function loadStudyReviewPdfLibrary(){
-  if(window.PDFLib?.PDFDocument)return Promise.resolve(window.PDFLib);
+  const existing=window.pdfjsLib||window['pdfjs-dist/build/pdf'];
+  if(existing?.getDocument)return Promise.resolve(existing);
   if(window._studyReviewPdfLibraryPromise)return window._studyReviewPdfLibraryPromise;
   window._studyReviewPdfLibraryPromise=new Promise((resolve,reject)=>{
-    const urls=['https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
+    const urls=['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'];
     const tryNext=()=>{
       const url=urls.shift();
       if(!url){reject(new Error('PDF reader could not load. Check your connection and try again.'));return;}
       const script=document.createElement('script');
       script.src=url;
-      script.onload=()=>window.PDFLib?.PDFDocument?resolve(window.PDFLib):tryNext();
+      script.onload=()=>{
+        const library=window.pdfjsLib||window['pdfjs-dist/build/pdf'];
+        if(!library?.getDocument){tryNext();return;}
+        library.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        resolve(library);
+      };
       script.onerror=tryNext;
       document.head.appendChild(script);
     };
@@ -6734,15 +6740,11 @@ async function loadStudyReviewPreview(file,remember=false){
   studyReviewState.loading=true;studyReviewState.error='';
   if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
   try{
-    const {PDFDocument}=await loadStudyReviewPdfLibrary();
-    const source=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false});
-    if(source.getPageCount()<STUDY_REVIEW_BLOOD_BANK_PDF_PAGE)throw new Error('This PDF does not contain Blood Bank book page 418. Select the supplied Quick Review Cards PDF.');
-    const preview=await PDFDocument.create();
-    const [page]=await preview.copyPages(source,[STUDY_REVIEW_BLOOD_BANK_PDF_PAGE-1]);
-    preview.addPage(page);
-    const pageUrl=URL.createObjectURL(new Blob([await preview.save()],{type:'application/pdf'}));
-    if(studyReviewState.pageUrl)URL.revokeObjectURL(studyReviewState.pageUrl);
-    studyReviewState.pageUrl=pageUrl;
+    const pdfjs=await loadStudyReviewPdfLibrary();
+    const source=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+    if(source.numPages<STUDY_REVIEW_BLOOD_BANK_PDF_PAGE){await source.destroy();throw new Error('This PDF does not contain Blood Bank book page 418. Select the supplied Quick Review Cards PDF.');}
+    if(studyReviewState.pdfDoc)await studyReviewState.pdfDoc.destroy();
+    studyReviewState.pdfDoc=source;
     studyReviewState.fileName=file.name||'Quick Review Cards PDF';
     if(remember){
       try{await saveStudyReviewBook(file);}
@@ -6758,24 +6760,46 @@ function chooseStudyReviewPdf(input){
   loadStudyReviewPreview(file,true);
 }
 async function forgetStudyReviewPdf(){
-  if(studyReviewState.pageUrl)URL.revokeObjectURL(studyReviewState.pageUrl);
-  studyReviewState.pageUrl='';studyReviewState.fileName='';studyReviewState.error='';studyReviewState.restored=true;
+  if(studyReviewState.pdfDoc)await studyReviewState.pdfDoc.destroy();
+  studyReviewState.pdfDoc=null;studyReviewState.fileName='';studyReviewState.error='';studyReviewState.restored=true;
   try{await removeStudyReviewBook();}catch(error){studyReviewState.error='Could not clear the saved PDF from this browser.';}
   renderTab();
 }
+async function drawStudyReviewPage(){
+  const canvas=document.getElementById('study-review-canvas');
+  if(!canvas||!studyReviewState.pdfDoc)return;
+  try{
+    const page=await studyReviewState.pdfDoc.getPage(STUDY_REVIEW_BLOOD_BANK_PDF_PAGE);
+    if(!canvas.isConnected)return;
+    const base=page.getViewport({scale:1});
+    const cssWidth=Math.max(280,canvas.parentElement.clientWidth);
+    const scale=cssWidth/base.width*Math.min(window.devicePixelRatio||1,2);
+    const viewport=page.getViewport({scale});
+    // This printed card has a large empty prepress area below its content.
+    canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height*.60);
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+  }catch(error){
+    const source=studyReviewState.pdfDoc;
+    studyReviewState.pdfDoc=null;
+    source?.destroy().catch(()=>{});
+    studyReviewState.error='This page could not be drawn. Choose the PDF again.';
+    if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+  }
+}
 function renderStudyReviewTab(el){
   const bloodBank=appState.subject==='blood_bank';
-  const ready=bloodBank&&!!studyReviewState.pageUrl;
+  const ready=bloodBank&&!!studyReviewState.pdfDoc;
   el.innerHTML=`<div class="study-review-shell">
     <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One-page preview':'Coming next'}</span></div>
     <div class="study-review-book">
       ${bloodBank?`<div class="study-review-toolbar"><div><strong>Criteria for Whole Blood Donors</strong><br><span>Book page 418 · PDF page 440</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
-      ${ready?`<div class="study-review-page"><iframe title="Blood Bank review, book page 418" src="${studyReviewState.pageUrl}#toolbar=0&navpanes=0&view=Fit" loading="lazy"></iframe></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Page 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
+      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, book page 418"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Page 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
         `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Open your review book'):'One subject at a time'}</strong><p>${bloodBank?'Choose the Quick Review Cards PDF from your device. The reader will show only Blood Bank book page 418 for this preview. The file stays in this browser.':'The Blood Bank page is ready to preview. The remaining subjects will follow after you review its layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
       ${studyReviewState.error&&bloodBank?`<p class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:''}
     </div>
     <p class="study-review-foot">Source: Valerie Dietz Polansky, <em>Quick Review Cards for Medical Laboratory Science</em>, 2nd ed., F. A. Davis Company, 2014. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
   </div>`;
+  if(ready)requestAnimationFrame(drawStudyReviewPage);
   if(bloodBank&&!studyReviewState.restored&&!studyReviewState.loading){
     studyReviewState.restored=true;
     storedStudyReviewBook().then(saved=>{if(saved?.file)return loadStudyReviewPreview(saved.file,false);}).catch(()=>{});
