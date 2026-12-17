@@ -2060,6 +2060,28 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 @media(max-width:600px){.home-subject-icon{width:66px;height:66px}.subject-page-mark{width:78px;height:78px;min-width:78px;font-size:46px}.subject-page-heading{padding:14px;gap:14px}.subject-page-title{font-size:25px}.subject-page-caption{font-size:13px}.study-outline-hero{padding:14px}.study-outline-hero h2{font-size:21px}.study-outline-hero p{font-size:13px}.study-reader-layout{display:block}.study-reader-content{padding:14px;min-height:0}.study-reader-header{padding:12px}.study-reader-header .study-reader-section-title{font-size:21px}.study-reader-header .study-reader-subsection-title{font-size:18px}.study-authored-notes{font-size:15px}.study-authored-notes h3{font-size:19px}.subject-notebook{padding:18px}.subject-notebook h1{font-size:25px}.subject-notebook h2{font-size:20px}.subject-notebook h3{font-size:17px}.notebook-lines{font-size:14px}}
 .study-revision-note{font-family:var(--sans);font-size:13px!important;line-height:1.5;color:var(--text2);margin:10px 0}
 
+.study-review-shell{max-width:1120px;margin:0 auto;padding:8px 0 30px}
+.study-review-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.study-review-head h2{font-size:25px;margin:0 0 5px;color:var(--text)}
+.study-review-head p{font-size:14px;color:var(--text2);margin:0;line-height:1.5}
+.study-review-badge{padding:7px 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 12%,var(--bg2));color:var(--accent);font-size:12px;font-weight:750}
+.study-review-book{border:1px solid var(--border);border-radius:18px;background:var(--bg2);padding:18px;box-shadow:0 12px 34px rgba(20,35,65,.08)}
+.study-review-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.study-review-toolbar strong{font-size:15px;color:var(--text)}
+.study-review-toolbar span{font-size:12px;color:var(--text2)}
+.study-review-page{max-width:1000px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
+.study-review-page iframe{display:block;width:100%;height:min(72vh,700px);border:0;background:#fff}
+.study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
+.study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
+.study-review-empty{display:grid;justify-items:center;gap:12px;text-align:center;padding:42px 20px;border:1px dashed var(--border2);border-radius:14px;background:var(--bg3)}
+.study-review-empty strong{font-size:18px;color:var(--text)}
+.study-review-empty p{max-width:520px;margin:0;color:var(--text2);font-size:14px;line-height:1.55}
+.study-review-file-button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 18px;border-radius:var(--r);background:var(--accent);color:#fff;font-size:13px;font-weight:750;cursor:pointer}
+.study-review-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.study-review-foot{font-size:12px;color:var(--text2);line-height:1.5;margin:15px 2px 0}
+.study-review-error{color:var(--danger);font-size:13px;margin:10px 0}
+@media(max-width:620px){.study-review-book{padding:10px}.study-review-head h2{font-size:21px}.study-review-page iframe{height:min(56vh,460px)}.study-review-empty{padding:26px 14px}}
+
 .subject-notebook,.subject-notebook h1,.subject-notebook h2,.subject-notebook h3{color:var(--text)}
 @media(max-width:700px){.rr-template-block{display:block}.rr-template-category{border-right:0;border-bottom:2px solid #111;padding:9px 10px}.rr-template-row{grid-template-columns:minmax(0,40%) minmax(0,30%) minmax(0,30%)}.rr-template-analyte,.rr-template-value{font-size:11px;padding:6px 5px;line-height:1.3}.rr-template-columns span{font-size:12px;padding:6px 4px;line-height:1.2}}
 
@@ -4085,6 +4107,7 @@ const BUILT_IN_INTERACTIVE_LINKS=[
   {title:'Synthesis of Heme',url:'Synthesis_of_Heme.html',description:'Drag 10 pathway labels and 8 enzymes across cytosol and mitochondria',topic:'Chemistry',icon:'HM',color:'#2980b9',preview_url:'assets/interactive-previews/synthesis_of_heme.png'}
 ];
 const RESOURCES=[
+  {title:'Quick Review Cards for Medical Laboratory Science, Second Edition',meta:'Valerie Dietz Polansky. Philadelphia, PA: F. A. Davis Company; 2014. ISBN 9780803629561.',note:'Source for the browser-local Study Review reader. The PDF is selected and stored on your device, not uploaded to this site.'},
   {title:'Success! in Clinical Laboratory Science, Fifth Edition',meta:'Donald C. Lehman and Janelle M. Chiasera. Pearson; 2020. ISBN 9780134989181.',note:'Primary outline and summary source for Clinical Chemistry, Hematology and Hemostasis, Immunology, and Urinalysis.'},
   {title:'Clinical Chemistry: Principles, Techniques, and Correlations, Ninth Edition',meta:'Michael L. Bishop, Edward P. Fody, Carleen Van Siclen, James March Mistler, and Michelle Moy. Jones & Bartlett Learning; 2023. ISBN 9781284238860.',note:'Supplemental reference for Clinical Chemistry and Immunology when the topic is covered.'},
   {title:'MLS OIT Lecture Materials',meta:'MLS program faculty; instructor-provided lecture notes, slides, handouts, procedure notes, and course packets.',note:'Primary course source for class-specific study tools.'},
@@ -5031,7 +5054,7 @@ window.__appInit = async function(){
         // Only restore safe views — skip quiz/exam in-progress states
         if(nav.view==='subject'&&nav.subject){
           appState.view='subject';appState.subject=nav.subject;
-          appState.subjectTab=nav.subjectTab||'outline';
+          appState.subjectTab=nav.subjectTab==='outline'?'studyReview':(nav.subjectTab||'studyReview');
         }else if(nav.view==='formulas'){
           appState.view='formulas';
         }
@@ -5796,13 +5819,13 @@ function getSubjectIcon(key,fallback){
 
 const HOME_SUBJECT_DETAILS={
   blood_bank:'Questions, images, case studies',
-  clinical_chemistry:'Questions, study outline, formulas, ranges',
+  clinical_chemistry:'Questions, Study Review, formulas, ranges',
   hematology:'Questions, morphology, hemostasis, cases',
   microbiology:'Images, cases, organism ID',
   urinalysis:'Urinalysis and other body-fluid questions, images, and cases',
   lab_operations:'Questions, QC, statistics, safety',
-  immunology:'Questions, study outline, serology',
-  para_myco:'Images and study outline; questions are in Microbiology'
+  immunology:'Questions, Study Review, serology',
+  para_myco:'Images and Study Review; questions are in Microbiology'
 };
 
 const HOME_SUBJECT_COLORS={
@@ -5919,7 +5942,7 @@ function openStudyHubs(){window.location.assign(HUB_URL);}
 async function renderHome(v){
   const cards = SUBJECTS.filter(s=>!s._hidden).map(s=>{
     const isCombined=s._combined&&s._combined.length;
-    // Combined card (Parasitology / Mycology) opens images and its study outline.
+    // Combined card (Parasitology / Mycology) opens images and its Study Review tab.
     if(isCombined){
       return homeSubjectCardHtml({
         key:'para_myco',name:s.name,desc:HOME_SUBJECT_DETAILS[s.key]||'Subject review and practice',
@@ -6168,13 +6191,12 @@ async function renderInteractiveView(v){
   loadInteractiveLinks();
 }
 function renderResourcesView(v){
-  const outlineSources=[...new Set(Object.values(STUDY_OUTLINES).flatMap(outline=>outline.bibliography||[]))];
   v.innerHTML=`
     <div class="flex-center gap-12 mb-16 flex-wrap">
       <button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button>
       <div>
         <div class="section-title">Resources</div>
-        <div class="section-sub" style="margin-bottom:0">Citation starter list for materials used across the study tools.</div>
+        <div class="section-sub" style="margin-bottom:0">Books and other sources used across the study tools.</div>
       </div>
     </div>
     <div class="resource-list">
@@ -6186,10 +6208,6 @@ function renderResourcesView(v){
           ${r.url?`<a class="resource-link" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Visit website ↗</a>`:''}
         </div>
       `).join('')}
-    </div>
-    <h2 class="section-title mt-16">Study outline sources</h2>
-    <div class="resource-list">
-      ${outlineSources.map(citation=>`<div class="resource-card"><div class="resource-meta">${esc(citation)}</div></div>`).join('')}
     </div>
     <div class="card-sm mt-16" style="font-size:12px;color:var(--text2);line-height:1.6">
       Book explanations are added to loaded question banks section by section and appear after each answered question when available.
@@ -6583,8 +6601,9 @@ async function renderSubjectView(v){
     ...(key==='microbiology'?[['visualAids','Visual Aids']]:[]),
     ...(key==='para_myco'?[]:[['flashcards','Flashcards'],['quiz','Quiz']]),
     ...(key!=='para_myco'&&availability.cases?[['cases','Cases']]:[]),
-    ...(STUDY_OUTLINES[key]?[['outline','Study Outline']]:[])
+    ['studyReview','Study Review']
   ];
+  if(appState.subjectTab==='outline')appState.subjectTab='studyReview';
   if(!tabs.some(([tab])=>tab===appState.subjectTab))appState.subjectTab=tabs[0][0];
   v.innerHTML=`
     <div class="subject-page-header" style="--subject-accent:${homeSubjectColor(key)}">
@@ -6594,7 +6613,7 @@ async function renderSubjectView(v){
         <div class="subject-page-copy">
           
           <h1 class="subject-page-title">${appState.subject==='urinalysis'?'Urinalysis /<br><span style="white-space:nowrap">Body Fluids</span>':esc(s.name).replace('/', '/<wbr>')}</h1>
-          ${key==='para_myco'?'<p class="subject-page-caption">Book questions are in Microbiology. Review images and the study outline here.</p>':key==='microbiology'?'<p class="subject-page-caption">Includes parasitology and mycology questions from the book.</p>':''}
+          ${key==='para_myco'?'<p class="subject-page-caption">Book questions are in Microbiology. Review images and the study book here.</p>':key==='microbiology'?'<p class="subject-page-caption">Includes parasitology and mycology questions from the book.</p>':''}
         </div>
         ${key==='para_myco'&&isAdmin?`<label style="margin-left:auto;cursor:pointer" aria-label="Update subject icon">📷<input type="file" accept="image/*" style="display:none" onchange="handleSubjectIconFile(event,'para_myco');setTimeout(()=>renderView(),600)"></label>`:''}
       </div>
@@ -6646,12 +6665,121 @@ async function renderTab(){
   try{
   if(appState.subjectTab==='quiz')await renderQuizTab(el);
   else if(appState.subjectTab==='flashcards')await renderFlashcardsTab(el);
-  else if(appState.subjectTab==='outline')await renderStudyOutlineTab(el);
+  else if(appState.subjectTab==='studyReview')await renderStudyReviewTab(el);
   else if(appState.subjectTab==='images')await renderImagesTab(el);
   else if(appState.subjectTab==='visualAids')await renderMicroVisualAidsTab(el);
   else if(appState.subjectTab==='cases')await renderCasesTab(el);
   }catch(error){if(el.isConnected&&appState.subject===subject&&appState.subjectTab===tab)el.innerHTML='<div class="empty">Content could not load. <button class="btn btn-primary" onclick="renderTab()">Try again</button></div>';console.warn('Content load failed',error);}
   requestAnimationFrame(syncQuizShell);
+}
+
+// The review book stays in the reader's browser. No PDF or page is uploaded.
+const STUDY_REVIEW_BLOOD_BANK_PDF_PAGE=440;
+const studyReviewState={pageUrl:'',fileName:'',loading:false,error:'',restored:false};
+function openStudyReviewStore(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB){reject(new Error('Local storage is unavailable in this browser.'));return;}
+    const request=indexedDB.open('mlsboc-study-review',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('books');
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error('Could not open local book storage.'));
+  });
+}
+async function storedStudyReviewBook(){
+  const db=await openStudyReviewStore();
+  try{return await new Promise((resolve,reject)=>{
+    const request=db.transaction('books','readonly').objectStore('books').get('polansky-2e');
+    request.onsuccess=()=>resolve(request.result||null);
+    request.onerror=()=>reject(request.error);
+  });}finally{db.close();}
+}
+async function saveStudyReviewBook(file){
+  const db=await openStudyReviewStore();
+  try{await new Promise((resolve,reject)=>{
+    const tx=db.transaction('books','readwrite');
+    tx.objectStore('books').put({name:file.name||'Quick Review Cards.pdf',file},'polansky-2e');
+    tx.oncomplete=resolve;
+    tx.onerror=()=>reject(tx.error);
+  });}finally{db.close();}
+}
+async function removeStudyReviewBook(){
+  const db=await openStudyReviewStore();
+  try{await new Promise((resolve,reject)=>{
+    const tx=db.transaction('books','readwrite');
+    tx.objectStore('books').delete('polansky-2e');
+    tx.oncomplete=resolve;
+    tx.onerror=()=>reject(tx.error);
+  });}finally{db.close();}
+}
+function loadStudyReviewPdfLibrary(){
+  if(window.PDFLib?.PDFDocument)return Promise.resolve(window.PDFLib);
+  if(window._studyReviewPdfLibraryPromise)return window._studyReviewPdfLibraryPromise;
+  window._studyReviewPdfLibraryPromise=new Promise((resolve,reject)=>{
+    const urls=['https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js','https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'];
+    const tryNext=()=>{
+      const url=urls.shift();
+      if(!url){reject(new Error('PDF reader could not load. Check your connection and try again.'));return;}
+      const script=document.createElement('script');
+      script.src=url;
+      script.onload=()=>window.PDFLib?.PDFDocument?resolve(window.PDFLib):tryNext();
+      script.onerror=tryNext;
+      document.head.appendChild(script);
+    };
+    tryNext();
+  }).catch(error=>{window._studyReviewPdfLibraryPromise=null;throw error;});
+  return window._studyReviewPdfLibraryPromise;
+}
+async function loadStudyReviewPreview(file,remember=false){
+  if(!file)return;
+  studyReviewState.loading=true;studyReviewState.error='';
+  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+  try{
+    const {PDFDocument}=await loadStudyReviewPdfLibrary();
+    const source=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false});
+    if(source.getPageCount()<STUDY_REVIEW_BLOOD_BANK_PDF_PAGE)throw new Error('This PDF does not contain Blood Bank book page 418. Select the supplied Quick Review Cards PDF.');
+    const preview=await PDFDocument.create();
+    const [page]=await preview.copyPages(source,[STUDY_REVIEW_BLOOD_BANK_PDF_PAGE-1]);
+    preview.addPage(page);
+    const pageUrl=URL.createObjectURL(new Blob([await preview.save()],{type:'application/pdf'}));
+    if(studyReviewState.pageUrl)URL.revokeObjectURL(studyReviewState.pageUrl);
+    studyReviewState.pageUrl=pageUrl;
+    studyReviewState.fileName=file.name||'Quick Review Cards PDF';
+    if(remember){
+      try{await saveStudyReviewBook(file);}
+      catch(error){studyReviewState.error='The page is open, but this browser could not save the PDF for your next visit.';}
+    }
+  }catch(error){studyReviewState.error=error?.message||'Could not open this PDF.';}
+  studyReviewState.loading=false;
+  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+}
+function chooseStudyReviewPdf(input){
+  const file=input?.files?.[0];
+  studyReviewState.restored=true;
+  loadStudyReviewPreview(file,true);
+}
+async function forgetStudyReviewPdf(){
+  if(studyReviewState.pageUrl)URL.revokeObjectURL(studyReviewState.pageUrl);
+  studyReviewState.pageUrl='';studyReviewState.fileName='';studyReviewState.error='';studyReviewState.restored=true;
+  try{await removeStudyReviewBook();}catch(error){studyReviewState.error='Could not clear the saved PDF from this browser.';}
+  renderTab();
+}
+function renderStudyReviewTab(el){
+  const bloodBank=appState.subject==='blood_bank';
+  const ready=bloodBank&&!!studyReviewState.pageUrl;
+  el.innerHTML=`<div class="study-review-shell">
+    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One-page preview':'Coming next'}</span></div>
+    <div class="study-review-book">
+      ${bloodBank?`<div class="study-review-toolbar"><div><strong>Criteria for Whole Blood Donors</strong><br><span>Book page 418 · PDF page 440</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
+      ${ready?`<div class="study-review-page"><iframe title="Blood Bank review, book page 418" src="${studyReviewState.pageUrl}#toolbar=0&navpanes=0&view=Fit" loading="lazy"></iframe></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Page 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
+        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Open your review book'):'One subject at a time'}</strong><p>${bloodBank?'Choose the Quick Review Cards PDF from your device. The reader will show only Blood Bank book page 418 for this preview. The file stays in this browser.':'The Blood Bank page is ready to preview. The remaining subjects will follow after you review its layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
+      ${studyReviewState.error&&bloodBank?`<p class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:''}
+    </div>
+    <p class="study-review-foot">Source: Valerie Dietz Polansky, <em>Quick Review Cards for Medical Laboratory Science</em>, 2nd ed., F. A. Davis Company, 2014. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
+  </div>`;
+  if(bloodBank&&!studyReviewState.restored&&!studyReviewState.loading){
+    studyReviewState.restored=true;
+    storedStudyReviewBook().then(saved=>{if(saved?.file)return loadStudyReviewPreview(saved.file,false);}).catch(()=>{});
+  }
 }
 
 async function loadCustomStudyTopics(subjectKey,force=false){
