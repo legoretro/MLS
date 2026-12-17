@@ -4107,7 +4107,7 @@ const BUILT_IN_INTERACTIVE_LINKS=[
   {title:'Synthesis of Heme',url:'Synthesis_of_Heme.html',description:'Drag 10 pathway labels and 8 enzymes across cytosol and mitochondria',topic:'Chemistry',icon:'HM',color:'#2980b9',preview_url:'assets/interactive-previews/synthesis_of_heme.png'}
 ];
 const RESOURCES=[
-  {title:'Quick Review Cards for Medical Laboratory Science, Second Edition',meta:'Valerie Dietz Polansky. Philadelphia, PA: F. A. Davis Company; 2014. ISBN 9780803629561.',note:'Source for the browser-local Study Review reader. The PDF is selected and stored on your device, not uploaded to this site.'},
+  {title:'Quick Review Cards for Medical Laboratory Science, Third Edition',meta:'Valerie Dietz Polansky and Nadine M. Lerret. Philadelphia, PA: F. A. Davis Company; 2022. ISBN 9780803675698.',note:'Source for the browser-local Study Review reader. The PDF is selected and stored on your device, not uploaded to this site.'},
   {title:'Success! in Clinical Laboratory Science, Fifth Edition',meta:'Donald C. Lehman and Janelle M. Chiasera. Pearson; 2020. ISBN 9780134989181.',note:'Primary outline and summary source for Clinical Chemistry, Hematology and Hemostasis, Immunology, and Urinalysis.'},
   {title:'Clinical Chemistry: Principles, Techniques, and Correlations, Ninth Edition',meta:'Michael L. Bishop, Edward P. Fody, Carleen Van Siclen, James March Mistler, and Michelle Moy. Jones & Bartlett Learning; 2023. ISBN 9781284238860.',note:'Supplemental reference for Clinical Chemistry and Immunology when the topic is covered.'},
   {title:'MLS OIT Lecture Materials',meta:'MLS program faculty; instructor-provided lecture notes, slides, handouts, procedure notes, and course packets.',note:'Primary course source for class-specific study tools.'},
@@ -6674,7 +6674,9 @@ async function renderTab(){
 }
 
 // The review book stays in the reader's browser. No PDF or page is uploaded.
-const STUDY_REVIEW_BLOOD_BANK_PDF_PAGE=440;
+const STUDY_REVIEW_BLOOD_BANK_PDF_PAGE=245;
+const STUDY_REVIEW_BLOOD_BANK_BOOK_CARD=464;
+const STUDY_REVIEW_EDITION_STORE_KEY='polansky-3e';
 const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false};
 function openStudyReviewStore(){
   return new Promise((resolve,reject)=>{
@@ -6688,7 +6690,7 @@ function openStudyReviewStore(){
 async function storedStudyReviewBook(){
   const db=await openStudyReviewStore();
   try{return await new Promise((resolve,reject)=>{
-    const request=db.transaction('books','readonly').objectStore('books').get('polansky-2e');
+    const request=db.transaction('books','readonly').objectStore('books').get(STUDY_REVIEW_EDITION_STORE_KEY);
     request.onsuccess=()=>resolve(request.result||null);
     request.onerror=()=>reject(request.error);
   });}finally{db.close();}
@@ -6697,7 +6699,7 @@ async function saveStudyReviewBook(file){
   const db=await openStudyReviewStore();
   try{await new Promise((resolve,reject)=>{
     const tx=db.transaction('books','readwrite');
-    tx.objectStore('books').put({name:file.name||'Quick Review Cards.pdf',file},'polansky-2e');
+    tx.objectStore('books').put({name:file.name||'Quick Review Cards.pdf',file},STUDY_REVIEW_EDITION_STORE_KEY);
     tx.oncomplete=resolve;
     tx.onerror=()=>reject(tx.error);
   });}finally{db.close();}
@@ -6706,7 +6708,7 @@ async function removeStudyReviewBook(){
   const db=await openStudyReviewStore();
   try{await new Promise((resolve,reject)=>{
     const tx=db.transaction('books','readwrite');
-    tx.objectStore('books').delete('polansky-2e');
+    tx.objectStore('books').delete(STUDY_REVIEW_EDITION_STORE_KEY);
     tx.oncomplete=resolve;
     tx.onerror=()=>reject(tx.error);
   });}finally{db.close();}
@@ -6742,7 +6744,7 @@ async function loadStudyReviewPreview(file,remember=false){
   try{
     const pdfjs=await loadStudyReviewPdfLibrary();
     const source=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
-    if(source.numPages<STUDY_REVIEW_BLOOD_BANK_PDF_PAGE){await source.destroy();throw new Error('This PDF does not contain Blood Bank book page 418. Select the supplied Quick Review Cards PDF.');}
+    if(source.numPages!==328){await source.destroy();throw new Error('Select the supplied Quick Review Cards, 3rd edition PDF (328 PDF pages).');}
     if(studyReviewState.pdfDoc)await studyReviewState.pdfDoc.destroy();
     studyReviewState.pdfDoc=source;
     studyReviewState.fileName=file.name||'Quick Review Cards PDF';
@@ -6775,8 +6777,8 @@ async function drawStudyReviewPage(){
     const cssWidth=Math.max(280,canvas.parentElement.clientWidth);
     const scale=cssWidth/base.width*Math.min(window.devicePixelRatio||1,2);
     const viewport=page.getViewport({scale});
-    // This printed card has a large empty prepress area below its content.
-    canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height*.60);
+    // The scanned PDF places two printed cards on each PDF page.
+    canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height*.5);
     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
   }catch(error){
     const source=studyReviewState.pdfDoc;
@@ -6790,14 +6792,14 @@ function renderStudyReviewTab(el){
   const bloodBank=appState.subject==='blood_bank';
   const ready=bloodBank&&!!studyReviewState.pdfDoc;
   el.innerHTML=`<div class="study-review-shell">
-    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One-page preview':'Coming next'}</span></div>
+    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One-card preview':'Coming next'}</span></div>
     <div class="study-review-book">
-      ${bloodBank?`<div class="study-review-toolbar"><div><strong>Criteria for Whole Blood Donors</strong><br><span>Book page 418 · PDF page 440</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
-      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, book page 418"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Page 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
-        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Open your review book'):'One subject at a time'}</strong><p>${bloodBank?'Choose the Quick Review Cards PDF from your device. The reader will show only Blood Bank book page 418 for this preview. The file stays in this browser.':'The Blood Bank page is ready to preview. The remaining subjects will follow after you review its layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
+      ${bloodBank?`<div class="study-review-toolbar"><div><strong>Criteria for Whole Blood Donors</strong><br><span>Book card ${STUDY_REVIEW_BLOOD_BANK_BOOK_CARD} · PDF page ${STUDY_REVIEW_BLOOD_BANK_PDF_PAGE}</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
+      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, book card ${STUDY_REVIEW_BLOOD_BANK_BOOK_CARD}"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" disabled>← Previous</button><span>Card 1 of 1 preview</span><button class="btn btn-ghost btn-sm" disabled>Next →</button></div>`:
+        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Open your review book'):'One subject at a time'}</strong><p>${bloodBank?'Choose the Quick Review Cards, 3rd edition PDF from your device. The reader will show only Blood Bank card 464 for this preview. The file stays in this browser.':'The Blood Bank card is ready to preview. The remaining subjects will follow after you review its layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
       ${studyReviewState.error&&bloodBank?`<p class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:''}
     </div>
-    <p class="study-review-foot">Source: Valerie Dietz Polansky, <em>Quick Review Cards for Medical Laboratory Science</em>, 2nd ed., F. A. Davis Company, 2014. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
+    <p class="study-review-foot">Source: Valerie Dietz Polansky and Nadine M. Lerret, <em>Quick Review Cards for Medical Laboratory Science</em>, 3rd ed., F. A. Davis Company, 2022. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
   </div>`;
   if(ready)requestAnimationFrame(drawStudyReviewPage);
   if(bloodBank&&!studyReviewState.restored&&!studyReviewState.loading){
