@@ -2071,11 +2071,14 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-toolbar span{font-size:12px;color:var(--text2)}
 .study-review-page{width:90%;max-width:900px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
 .study-review-page canvas{display:block;width:100%;height:auto;background:#fff}
+.study-review-page img{display:block;width:100%;height:auto;background:#fff}
 .study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
 .study-review-empty{display:grid;justify-items:center;gap:12px;text-align:center;padding:42px 20px;border:1px dashed var(--border2);border-radius:14px;background:var(--bg3)}
 .study-review-empty strong{font-size:18px;color:var(--text)}
 .study-review-empty p{max-width:520px;margin:0;color:var(--text2);font-size:14px;line-height:1.55}
+.study-review-password-form{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;width:100%}
+.study-review-password-form input{width:min(100%,290px);min-height:42px;padding:10px 13px;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg2);color:var(--text);font:inherit}
 .study-review-file-button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 18px;border-radius:var(--r);background:var(--accent);color:#fff;font-size:13px;font-weight:750;cursor:pointer}
 .study-review-file-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .study-review-foot{font-size:12px;color:var(--text2);line-height:1.5;margin:15px 2px 0}
@@ -6673,13 +6676,14 @@ async function renderTab(){
   requestAnimationFrame(syncQuizShell);
 }
 
-// The review book stays in the reader's browser. No PDF or page is uploaded.
+// The private reader is enabled after the cropped cards have been uploaded to Storage.
+const STUDY_REVIEW_PRIVATE_READY=false;
 const STUDY_REVIEW_BLOOD_BANK_COVER_PAGE=244;
 const STUDY_REVIEW_BLOOD_BANK_FIRST_CARD=464;
 const STUDY_REVIEW_BLOOD_BANK_LAST_CARD=536;
 const STUDY_REVIEW_BLOOD_BANK_CARD_COUNT=STUDY_REVIEW_BLOOD_BANK_LAST_CARD-STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+2;
 const STUDY_REVIEW_EDITION_STORE_KEY='polansky-3e';
-const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false,cardIndex:0};
+const studyReviewState={pdfDoc:null,fileName:'',loading:false,error:'',restored:false,cardIndex:0,remotePassword:'',remoteUrl:'',remoteLoading:false,remoteError:'',remoteRequestId:0};
 function studyReviewBloodBankCard(){
   const index=studyReviewState.cardIndex;
   if(index===0)return {pdfPage:STUDY_REVIEW_BLOOD_BANK_COVER_PAGE,half:1,title:'Section 6 · Immunohematology',label:'Section cover'};
@@ -6688,6 +6692,44 @@ function studyReviewBloodBankCard(){
 }
 function moveStudyReviewCard(step){
   studyReviewState.cardIndex=Math.max(0,Math.min(STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1,studyReviewState.cardIndex+step));
+  if(STUDY_REVIEW_PRIVATE_READY&&studyReviewState.remotePassword)loadPrivateStudyReviewCard();
+  else if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+}
+function lockPrivateStudyReview(){
+  studyReviewState.remoteRequestId++;
+  studyReviewState.remotePassword='';studyReviewState.remoteUrl='';studyReviewState.remoteLoading=false;studyReviewState.remoteError='';studyReviewState.cardIndex=0;
+  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+}
+function unlockPrivateStudyReview(event){
+  event.preventDefault();
+  const password=document.getElementById('study-review-admin-password')?.value||'';
+  if(!password){studyReviewState.remoteError='Enter the admin password.';renderTab();return;}
+  studyReviewState.remotePassword=password;studyReviewState.cardIndex=0;
+  loadPrivateStudyReviewCard();
+}
+async function loadPrivateStudyReviewCard(){
+  const password=studyReviewState.remotePassword;
+  if(!password)return;
+  const requestId=++studyReviewState.remoteRequestId;
+  const index=studyReviewState.cardIndex;
+  studyReviewState.remoteUrl='';studyReviewState.remoteLoading=true;studyReviewState.remoteError='';
+  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+  try{
+    const response=await fetch(`${SB_URL}/functions/v1/study_review_card`,{
+      method:'POST',headers:{'content-type':'application/json','apikey':SB_KEY},
+      body:JSON.stringify({index,password})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result?.error||'Could not open this card.');
+    if(requestId!==studyReviewState.remoteRequestId)return;
+    studyReviewState.remoteUrl=result.url;
+  }catch(error){
+    if(requestId!==studyReviewState.remoteRequestId)return;
+    studyReviewState.remoteError=error?.message||'Could not open this card.';
+    if(studyReviewState.remoteError==='Incorrect admin password.')studyReviewState.remotePassword='';
+  }
+  if(requestId!==studyReviewState.remoteRequestId)return;
+  studyReviewState.remoteLoading=false;
   if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
 }
 function openStudyReviewStore(){
@@ -6806,20 +6848,26 @@ async function drawStudyReviewPage(){
 }
 function renderStudyReviewTab(el){
   const bloodBank=appState.subject==='blood_bank';
-  const ready=bloodBank&&!!studyReviewState.pdfDoc;
+  const ready=bloodBank&&(STUDY_REVIEW_PRIVATE_READY?!!studyReviewState.remoteUrl:!!studyReviewState.pdfDoc);
   const card=studyReviewBloodBankCard();
+  const privatePrompt=studyReviewState.remoteLoading
+    ?'<div class="study-review-empty"><strong>Opening your card…</strong><p>Loading from your private review library.</p></div>'
+    :studyReviewState.remotePassword
+      ?'<div class="study-review-empty"><strong>Card could not load</strong><p>Try this card again.</p><button class="btn btn-primary btn-sm" onclick="loadPrivateStudyReviewCard()">Try again</button></div>'
+      :'<div class="study-review-empty"><strong>Enter admin password to view review</strong><p>Your Blood Bank cards are saved in a private library. Enter the admin password here to view them on this device.</p><form class="study-review-password-form" onsubmit="unlockPrivateStudyReview(event)"><input id="study-review-admin-password" type="password" autocomplete="current-password" aria-label="Admin password" required><button class="btn btn-primary btn-sm" type="submit">Open review</button></form></div>';
+  const localPrompt=`<div class="study-review-empty"><strong>${studyReviewState.loading?'Opening your PDF…':'Choose the PDF to see the cards'}</strong><p>Select <b>Quick Review Cards for MLS 3rd Edition.pdf</b> on this device. Each browser needs its own file selection. The Blood Bank section starts on its cover and shows one card at a time. The PDF stays in your browser.</p>${!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`;
   el.innerHTML=`<div class="study-review-shell">
     <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank preview is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One card at a time':'Coming next'}</span></div>
     <div class="study-review-book">
-      ${bloodBank?`<div class="study-review-toolbar"><div><strong>${esc(card.title)}</strong><br><span>${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${ready?`<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>`:''}</div>`:''}
-      ${ready?`<div class="study-review-page"><canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, ${esc(card.label)}"></canvas></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span>Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
-        `<div class="study-review-empty"><strong>${bloodBank?(studyReviewState.loading?'Opening your PDF…':'Choose the PDF to see the cards'):'One subject at a time'}</strong><p>${bloodBank?'Select <b>Quick Review Cards for MLS 3rd Edition.pdf</b> on this device. Each browser needs its own file selection. The Blood Bank section starts on its cover and shows one card at a time. The PDF stays in your browser.':'The Blood Bank cards are ready. The remaining subjects will follow after you review the layout.'}</p>${bloodBank&&!studyReviewState.loading?'<label class="study-review-file-button">Choose PDF from device<input type="file" accept="application/pdf,.pdf" onchange="chooseStudyReviewPdf(this)"></label>':''}</div>`}
-      ${studyReviewState.error&&bloodBank?`<p class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:''}
+      ${bloodBank?`<div class="study-review-toolbar"><div><strong>${esc(card.title)}</strong><br><span>${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${STUDY_REVIEW_PRIVATE_READY?(studyReviewState.remotePassword?'<button class="btn btn-ghost btn-sm" onclick="lockPrivateStudyReview()">Lock review</button>':''):(ready?'<button class="btn btn-ghost btn-sm" onclick="forgetStudyReviewPdf()">Remove local PDF</button>':'')}</div>`:''}
+      ${ready?`<div class="study-review-page">${STUDY_REVIEW_PRIVATE_READY?`<img src="${esc(studyReviewState.remoteUrl)}" alt="Blood Bank review, ${esc(card.label)}">`:`<canvas id="study-review-canvas" role="img" aria-label="Blood Bank review, ${esc(card.label)}"></canvas>`}</div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span>Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
+        bloodBank?(STUDY_REVIEW_PRIVATE_READY?privatePrompt:localPrompt):'<div class="study-review-empty"><strong>One subject at a time</strong><p>The Blood Bank cards are ready. The remaining subjects will follow after you review the layout.</p></div>'}
+      ${(STUDY_REVIEW_PRIVATE_READY?studyReviewState.remoteError:studyReviewState.error)&&bloodBank?`<p class="study-review-error" role="alert">${esc(STUDY_REVIEW_PRIVATE_READY?studyReviewState.remoteError:studyReviewState.error)}</p>`:''}
     </div>
     <p class="study-review-foot">Source: Valerie Dietz Polansky and Nadine M. Lerret, <em>Quick Review Cards for Medical Laboratory Science</em>, 3rd ed., F. A. Davis Company, 2022. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
   </div>`;
-  if(ready)requestAnimationFrame(drawStudyReviewPage);
-  if(bloodBank&&!studyReviewState.restored&&!studyReviewState.loading){
+  if(ready&&!STUDY_REVIEW_PRIVATE_READY)requestAnimationFrame(drawStudyReviewPage);
+  if(bloodBank&&!STUDY_REVIEW_PRIVATE_READY&&!studyReviewState.restored&&!studyReviewState.loading){
     studyReviewState.restored=true;
     storedStudyReviewBook().then(saved=>{if(saved?.file)return loadStudyReviewPreview(saved.file,false);}).catch(()=>{});
   }
