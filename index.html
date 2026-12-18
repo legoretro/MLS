@@ -225,8 +225,8 @@ select option{background:var(--bg3)}
 .exam-sim-qnum{text-align:center;font-size:28px;font-weight:700;line-height:1.2;margin:0 0 20px;color:#111827}
 .exam-sim-topic{text-align:center;font-size:12px;color:#374151;margin:0 auto 34px;max-width:930px}
 .exam-sim-correction{display:flex;justify-content:flex-end;max-width:1080px;margin:-18px auto 20px}
-.exam-sim-question-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,380px);gap:34px;align-items:start;max-width:1080px;margin:0 auto}
-.exam-sim-question-row.no-media{grid-template-columns:minmax(0,780px);justify-content:center}
+.exam-sim-question-row{max-width:900px;margin:0 auto}
+.exam-sim-question-row.no-media{max-width:780px}
 .exam-sim-stem{font-size:19px;line-height:1.45;color:#1f2937;margin-bottom:18px}
 .exam-sim-directions{font-size:14px;font-style:italic;color:#374151;margin:18px 0}
 .exam-sim-options{display:grid;gap:16px;margin-top:14px}
@@ -234,10 +234,10 @@ select option{background:var(--bg3)}
 .exam-sim-option input{width:17px;height:17px;margin-top:2px;accent-color:#123f70}
 .exam-sim-submit{border:0;background:#123f70;color:#fff;border-radius:3px;padding:11px 18px;font-size:15px;font-weight:600;margin-top:28px;cursor:pointer}
 .exam-sim-submit:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
-.exam-sim-media{display:flex;justify-content:center;align-items:flex-start}
-.exam-sim-media .question-media{margin:0;display:block;width:100%}
+.exam-sim-media{display:block;margin:4px 0 20px}
+.exam-sim-media .question-media{margin:0;display:grid;width:100%}
 .exam-sim-media .question-media-zoom{background:transparent;border:0;padding:0;width:100%;box-shadow:none}
-.exam-sim-media img{max-width:100%;max-height:360px;object-fit:contain;border:0;border-radius:0;box-shadow:none;background:#fff}
+.exam-sim-media img{width:100%;max-width:100%;max-height:480px;object-fit:contain;border:0;border-radius:0;box-shadow:none;background:#fff}
 .exam-sim-start{max-width:860px;margin:44px auto;padding:30px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;color:#111827;font-family:var(--sans)}
 .exam-sim-start h2{font-size:28px;margin:0 0 10px;color:#111827}
 .exam-sim-start p{font-size:15px;line-height:1.55;color:#374151;margin:8px 0}
@@ -1664,6 +1664,8 @@ body:not(.light-mode) .question-media img{border-color:rgba(255,255,255,.18)}
   border-radius:12px;
 }
 .question-media-zoom:focus-visible img{outline:3px solid var(--accent);outline-offset:4px}
+.exam-sim-media .question-media{width:100%;max-width:100%;justify-items:stretch}
+.exam-sim-media .question-media img{width:100%;max-height:480px}
 .media-zoom-modal{
   position:fixed;
   inset:0;
@@ -15295,11 +15297,13 @@ function renderAllExam(v){
       <h1 class="exam-sim-qnum">Question ${index+1} of ${appState.allQ.length}</h1><div class="exam-sim-topic">${esc(allExamTopicPath(q))}</div>
       <div class="exam-sim-correction">${practiceExamCorrectionButton(q)}</div>
       <div class="exam-sim-question-row ${media?'':'no-media'}"><section>
-        <div class="exam-sim-stem">${renderStructuredQuizQuestion(q)}</div><div class="exam-sim-directions">Please select the single best answer</div>
+        <div class="exam-sim-stem">${renderStructuredQuizQuestion(q)}</div>
+        ${media?`<div class="exam-sim-media">${media}</div>`:''}
+        <div class="exam-sim-directions">Please select the single best answer</div>
         <div class="exam-sim-options">${['a','b','c','d'].map(opt=>`<label class="exam-sim-option ${reveal?(opt===q.correct_answer?'is-correct':opt===answered?'is-incorrect':''):''}"><input type="radio" name="exam-answer" value="${opt}" ${draft===opt?'checked':''} ${locked?'disabled':''} onchange="selectAllAnswer('${opt}')"><span><b>${opt.toUpperCase()}.</b> ${esc(q['option_'+opt]||'')}</span></label>`).join('')}</div>
         ${!reviewing?`<div class="exam-question-actions"><button class="exam-sim-submit" onclick="submitAllAnswer()" ${!draft||locked||draft===answered?'disabled':''}>${answered?'Update answer':'Submit answer'}</button><button class="btn ${index<appState.allQ.length-1?'exam-sim-next':'btn-ghost'}" onclick="${index<appState.allQ.length-1?'allNext()':'finishAll()'}">${index<appState.allQ.length-1?'Next question →':'Finish exam'}</button></div>`:''}
         ${reveal?`<div class="exam-answer-feedback ${correct?'correct':'incorrect'}"><strong>${!answered?'Not answered':correct?'Correct':'Incorrect'}</strong><p>Correct answer: ${q.correct_answer.toUpperCase()}. ${esc(q['option_'+q.correct_answer])}</p>${explanation?`<div>${escNL(explanation)}</div>`:''}</div>`:answered?'<p class="exam-answer-saved">Answer saved. Results will be shown after you finish the exam.</p>':''}
-      </section>${media?`<aside class="exam-sim-media">${media}</aside>`:''}</div>
+      </section></div>
     </main></div>
     <div id="exam-calculator" class="exam-calculator${appState.allCalcOpen?'':' hidden'}" role="dialog" aria-label="Calculator" onkeydown="examCalculatorKey(event)">${examCalculatorHTML()}</div>
   </div>`;
