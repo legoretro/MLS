@@ -2078,6 +2078,7 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-toolbar strong{font-size:15px;color:var(--text)}
 .study-review-toolbar span{font-size:12px;color:var(--text2)}
 .study-review-page{width:90%;max-width:900px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
+.study-review-blood-bank .study-review-page{width:76.5%;max-width:765px}
 .study-review-page img{display:block;width:100%;height:auto;background:#fff}
 .study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
@@ -6685,6 +6686,7 @@ async function renderTab(){
 const STUDY_REVIEW_BLOOD_BANK_FIRST_CARD=464;
 const STUDY_REVIEW_BLOOD_BANK_LAST_CARD=536;
 const STUDY_REVIEW_BLOOD_BANK_CARD_COUNT=STUDY_REVIEW_BLOOD_BANK_LAST_CARD-STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+2;
+const STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION='hd2';
 const STUDY_REVIEW_PW_HASH='a746222f09d85605c52d4e636788d6ffdc274698b98b8c5f3244c06958683a69';
 const studyReviewState={cardIndex:0,unlocked:false,error:''};
 function studyReviewBloodBankCard(){
@@ -6731,7 +6733,7 @@ function moveStudyReviewCard(step){
   previous.disabled=nextIndex===0;
   next.disabled=nextIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1;
   image.alt=`Blood Bank review, ${card.label}`;
-  image.src=`assets/study-review/blood-bank/${card.file}`;
+  image.src=`assets/study-review/blood-bank/${card.file}?v=${STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION}`;
   studyReviewState.error='';
   const message=document.getElementById('study-review-error');
   if(message){message.textContent='';message.classList.add('hidden');}
@@ -6745,11 +6747,11 @@ function renderStudyReviewTab(el){
   const bloodBank=appState.subject==='blood_bank';
   const card=studyReviewBloodBankCard();
   const ready=bloodBank&&studyReviewState.unlocked;
-  el.innerHTML=`<div class="study-review-shell">
+  el.innerHTML=`<div class="study-review-shell${bloodBank?' study-review-blood-bank':''}">
     <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank layout is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One card at a time':'Coming next'}</span></div>
     <div class="study-review-book">
       ${bloodBank?`<div class="study-review-toolbar"><div><strong id="study-review-card-title">${esc(card.title)}</strong><br><span id="study-review-card-detail">${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${ready?'<button class="btn btn-ghost btn-sm" onclick="lockStudyReview()">Lock review</button>':''}</div>`:''}
-      ${ready?`<div class="study-review-page"><img id="study-review-card-image" src="assets/study-review/blood-bank/${card.file}" alt="Blood Bank review, ${esc(card.label)}" width="1074" height="760" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button id="study-review-previous" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span id="study-review-card-count">Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button id="study-review-next" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
+      ${ready?`<div class="study-review-page"><img id="study-review-card-image" src="assets/study-review/blood-bank/${card.file}?v=${STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION}" alt="Blood Bank review, ${esc(card.label)}" width="2400" height="1698" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button id="study-review-previous" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span id="study-review-card-count">Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button id="study-review-next" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
         bloodBank?'<div class="study-review-empty"><strong>Enter Study Review password</strong><form class="study-review-password-form" onsubmit="unlockStudyReview(event)"><input id="study-review-password" type="password" autocomplete="off" aria-label="Study Review password" required><button class="btn btn-primary btn-sm" type="submit">Open review</button></form></div>':'<div class="study-review-empty"><strong>One subject at a time</strong><p>Blood Bank is ready. Other subjects will follow after you review this layout.</p></div>'}
       ${studyReviewState.error&&bloodBank?`<p id="study-review-error" class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:'<p id="study-review-error" class="study-review-error hidden" role="alert"></p>'}
     </div>
