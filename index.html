@@ -244,6 +244,14 @@ select option{background:var(--bg3)}
 .exam-sim-weight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;margin:18px 0}
 .exam-sim-weight-row{display:flex;align-items:center;gap:12px;border-bottom:1px solid #e5e7eb;padding:6px 0;font-size:13px;color:#1f2937}
 .exam-sim-weight-row span:last-child{margin-left:auto;color:#4b5563}
+.exam-sim-subject-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;font-size:15px}
+.exam-sim-subject-head label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+.exam-sim-weight-row{cursor:pointer}
+.exam-sim-weight-row input,.exam-sim-subject-head input{width:17px;height:17px;flex:none;accent-color:#2563d9}
+.exam-sim-weight-row input:disabled{cursor:not-allowed}
+.exam-sim-weight-row:has(input:disabled){opacity:.55;cursor:not-allowed}
+.exam-sim-weight-row strong{font-weight:700}
+.exam-sim-weight-row span:last-child{white-space:nowrap}
 @media(max-width:920px){
   .exam-sim-layout{grid-template-columns:1fr}
   .exam-sim-sidebar{order:2;max-height:36vh;border-right:0;border-top:1px solid #d7dee8}
@@ -4246,7 +4254,7 @@ let appState = {
   quizQ:[], quizPool:[], quizMasteryQ:[], quizRetryRound:0, quizIdx:0, quizAns:[], quizStarted:false, quizDone:false, quizAllSelected:false,
   monsterSelected:[], monsterCounts:{}, monsterCountsLoaded:false,
   allQ:[], allPool:[], allMasteryQ:[], allRetryRound:0, allIdx:0, allAns:[], allPending:null, allStarted:false, allDone:false, allReviewUnlocked:false,
-  allTimer:null, allSeconds:0, examReviewMode:'missed', examReviewSubject:'all',
+  allTimer:null, allSeconds:0, examReviewMode:'missed', examReviewSubject:'all', examSelectedSubjects:Object.keys(BOC_WEIGHTS), examAvailable:{},
   attempts:[],
   // microbiology cases
   microCasesPage:null, // null=landing, 'gram_positive','gram_negative'
@@ -5958,7 +5966,7 @@ async function renderHome(v){
   }).join('');
 
   const practiceCards=[
-    homePracticeCardHtml({featured:true,className:'exam-feature',color:'#5630d8',icon:'',title:'Practice Exam Simulator',desc:'A fixed BOC-style weighted practice mix from the review question bank.',metaId:'cnt-all',meta:'Calculating BOC-style practice mix...',onclick:'goAll()'}),
+    homePracticeCardHtml({featured:true,className:'exam-feature',color:'#5630d8',icon:'',title:'Practice Exam Simulator',desc:'Choose one or more subjects from the review question bank.',metaId:'cnt-all',meta:'Calculating practice questions...',onclick:'goAll()'}),
     homePracticeCardHtml({className:'reference-compact',color:'#2f7dd1',icon:'',title:'Calculations / Reference Ranges',desc:'One-line formulas and conventional-unit ranges for quick review.',metaId:'cnt-formulas',meta:(CALC_PLACEHOLDERS.length+RR_PLACEHOLDERS.length)+' formulas / ranges',onclick:'goFormulas()'})
   ].join('');
 
@@ -15016,22 +15024,69 @@ function practiceExamPlannedCount(key,available){
 function practiceExamPlannedTotal(available){
   return Object.keys(BOC_WEIGHTS).reduce((sum,key)=>sum+practiceExamPlannedCount(key,available),0);
 }
+function practiceExamPlan(subjects,available){
+  const keys=Object.keys(BOC_WEIGHTS).filter(key=>subjects.includes(key));
+  const capacities=Object.fromEntries(keys.map(key=>[key,Math.max(0,Number(available?.[key]||0))]));
+  const counts=Object.fromEntries(keys.map(key=>[key,0]));
+  const total=Math.min(100,keys.reduce((sum,key)=>sum+capacities[key],0));
+  for(let i=0;i<total;i++){
+    const next=keys.filter(key=>counts[key]<capacities[key])
+      .sort((a,b)=>(counts[a]+1)/BOC_WEIGHTS[a]-(counts[b]+1)/BOC_WEIGHTS[b]||keys.indexOf(a)-keys.indexOf(b))[0];
+    if(!next)break;
+    counts[next]++;
+  }
+  return {counts,total};
+}
+function updatePracticeExamSelection(){
+  const keys=Object.keys(BOC_WEIGHTS);
+  const selected=appState.examSelectedSubjects||[];
+  const plan=practiceExamPlan(selected,appState.examAvailable);
+  const all=document.getElementById('exam-all-subjects');
+  if(all){all.checked=selected.length===keys.length;all.indeterminate=selected.length>0&&selected.length<keys.length;}
+  keys.forEach(key=>{
+    const check=document.getElementById(`exam-subject-${key}`);
+    const count=document.getElementById(`exam-count-${key}`);
+    if(check)check.checked=selected.includes(key);
+    if(count)count.textContent=`${plan.counts[key]||0} Q`;
+  });
+  const summary=document.getElementById('exam-plan-summary');
+  if(summary)summary.textContent=selected.length===keys.length
+    ?'The subject mix follows the BOC-style weighting for practice only.'
+    :'The selected subjects share the exam in the same relative proportions.';
+  const total=document.getElementById('exam-plan-total');
+  if(total)total.textContent=`${plan.total} practice questions available.`;
+  const start=document.getElementById('exam-start-button');
+  if(start){start.disabled=!plan.total||appState.allLoading;start.textContent=`Start ${plan.total}-Question Practice Exam`;}
+}
+function togglePracticeExamAll(checked){
+  appState.examSelectedSubjects=checked?Object.keys(BOC_WEIGHTS):[];
+  updatePracticeExamSelection();
+}
+function togglePracticeExamSubject(key,checked){
+  if(!Object.hasOwn(BOC_WEIGHTS,key))return;
+  const selected=new Set(appState.examSelectedSubjects||[]);
+  if(checked)selected.add(key);else selected.delete(key);
+  appState.examSelectedSubjects=Object.keys(BOC_WEIGHTS).filter(subject=>selected.has(subject));
+  updatePracticeExamSelection();
+}
 async function refreshHomePracticeExamCount(){
   const el=document.getElementById('cnt-all');
   if(!el)return;
   try{
     const available=await fetchPracticeExamAvailability();
     const total=practiceExamPlannedTotal(available);
-    if(document.getElementById('cnt-all'))document.getElementById('cnt-all').textContent=total+' Questions · BOC-Style Practice Mix';
+    if(document.getElementById('cnt-all'))document.getElementById('cnt-all').textContent=total+' Questions · Choose Subjects';
   }catch(e){
-    if(document.getElementById('cnt-all'))document.getElementById('cnt-all').textContent='BOC-Style Practice Mix';
+    if(document.getElementById('cnt-all'))document.getElementById('cnt-all').textContent='Choose Subjects';
   }
 }
 
 async function renderAllStart(v){
   const available=await fetchPracticeExamAvailability().catch(()=>({}));
   if(appState.view!=='all'||appState.allStarted)return;
-  const plannedTotal=practiceExamPlannedTotal(available);
+  appState.examAvailable=available;
+  const subjects=appState.examSelectedSubjects||Object.keys(BOC_WEIGHTS);
+  const plan=practiceExamPlan(subjects,available);
   v.innerHTML=`
     <div class="flex-center gap-12 mb-16">
       <button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button>
@@ -15039,22 +15094,25 @@ async function renderAllStart(v){
     </div>
     <div class="exam-sim-start">
       <h2>Practice Exam Simulator</h2>
-      <p><strong>${plannedTotal} practice questions available.</strong></p>
-      <p>The subject mix mimics BOC-style weighting for practice only.</p>
+      <p><strong id="exam-plan-total">${plan.total} practice questions available.</strong></p>
+      <p id="exam-plan-summary">${subjects.length===Object.keys(BOC_WEIGHTS).length?'The subject mix follows the BOC-style weighting for practice only.':'The selected subjects share the exam in the same relative proportions.'}</p>
       <p>This is a fixed weighted mix of questions. It does not adapt to your performance or change difficulty as you progress.</p>
       <p class="exam-sim-coverage-note">Results are not saved. Export your report before starting another exam.</p>
       <div class="divider"></div>
+      <div class="exam-sim-subject-head"><strong>Choose exam subjects</strong><label><input id="exam-all-subjects" type="checkbox" onchange="togglePracticeExamAll(this.checked)" ${subjects.length===Object.keys(BOC_WEIGHTS).length?'checked':''}> All subjects</label></div>
       <div class="exam-sim-weight-grid">
-        ${Object.entries(BOC_WEIGHTS).map(([s,w])=>`
-          <div class="exam-sim-weight-row">
+        ${Object.entries(BOC_WEIGHTS).map(([s])=>`
+          <label class="exam-sim-weight-row">
+            <input id="exam-subject-${s}" type="checkbox" onchange="togglePracticeExamSubject('${s}',this.checked)" ${subjects.includes(s)?'checked':''} ${available[s]?'':'disabled'}>
             <strong>${subjectDisplayName(s)}${s==='microbiology'?' (incl. parasitology & mycology)':''}</strong>
-            <span>${bocWeightLabel(s)} · ${practiceExamPlannedCount(s,available)} Q</span>
-          </div>`).join('')}
+            <span>${bocWeightLabel(s)} · <span id="exam-count-${s}">${plan.counts[s]||0} Q</span></span>
+          </label>`).join('')}
       </div>
       <div class="exam-settings"><fieldset><legend>When do you want feedback?</legend><label><input type="radio" name="exam-feedback" value="immediate"> Show the answer after each submission</label><label><input type="radio" name="exam-feedback" value="end" checked> Show answers and score at the end</label></fieldset><fieldset><legend>Exam timing</legend><label><input type="radio" name="exam-timing" value="timed" checked> Timed · 150 minutes</label><label><input type="radio" name="exam-timing" value="untimed"> Untimed · show elapsed time</label></fieldset></div>
-      <button class="btn btn-primary" onclick="startAllExam()" ${plannedTotal?'':'disabled'}>Start ${plannedTotal}-Question Practice Exam</button>
+      <button id="exam-start-button" class="btn btn-primary" onclick="startAllExam()" ${plan.total?'':'disabled'}>Start ${plan.total}-Question Practice Exam</button>
     </div>
   `;
+  updatePracticeExamSelection();
 }
 
 async function fetchPracticeExamPool(key){
@@ -15078,21 +15136,35 @@ function addUniquePracticeQuestion(target,q,used){
 }
 async function startAllExam(){
   if(appState.allLoading)return;
+  const weightedKeys=Object.keys(BOC_WEIGHTS).filter(key=>(appState.examSelectedSubjects||[]).includes(key));
+  if(!weightedKeys.length){alert('Select at least one subject.');return;}
   const feedback=document.querySelector('input[name="exam-feedback"]:checked')?.value||'end';
   const timed=document.querySelector('input[name="exam-timing"]:checked')?.value==='timed';
   appState.allLoading=true;
+  updatePracticeExamSelection();
   try{
-  const weightedKeys=Object.keys(BOC_WEIGHTS);
   const pools={};
-  await Promise.all(weightedKeys.map(async key=>{pools[key]=await fetchPracticeExamPool(key);}));
+  await Promise.all(weightedKeys.map(async key=>{
+    const pool=await fetchPracticeExamPool(key);
+    const seen=new Set();
+    pools[key]=pool.filter(q=>{
+      const id=quizQuestionKey(q);
+      if(!id||seen.has(id))return false;
+      seen.add(id);return true;
+    });
+  }));
   if(appState.view!=='all')return;
+  const plan=practiceExamPlan(weightedKeys,Object.fromEntries(weightedKeys.map(key=>[key,pools[key].length])));
   const selected=[];
   const used=new Set();
   weightedKeys.forEach(key=>{
-    const count=Math.min(Number(BOC_WEIGHTS[key]||0),(pools[key]||[]).length);
-    pickQuizQuestions(pools[key]||[],count).forEach(q=>addUniquePracticeQuestion(selected,q,used));
+    pickQuizQuestions(pools[key],plan.counts[key]).forEach(q=>addUniquePracticeQuestion(selected,q,used));
   });
   const allAvailable=weightedKeys.flatMap(key=>pools[key]||[]);
+  if(selected.length<plan.total){
+    const remaining=allAvailable.filter(q=>!used.has(quizQuestionKey(q)));
+    pickQuizQuestions(remaining,plan.total-selected.length).forEach(q=>addUniquePracticeQuestion(selected,q,used));
+  }
   if(!selected.length){alert('No questions available. Add questions to subject banks first.');return;}
 
   window._kqOpts={};
@@ -15111,7 +15183,7 @@ async function startAllExam(){
   appState.allTimed=timed;appState.allFeedback=feedback;appState.allDraft=[];
   appState.allReviewOpen=false;appState.allCalcOpen=false;appState.allCalcValue='';appState.allTimedOut=false;
   startAllClock();renderView();
-  }catch(error){alert('Could not start the exam. Please try again.');}finally{appState.allLoading=false;}
+  }catch(error){alert('Could not start the exam. Please try again.');}finally{appState.allLoading=false;updatePracticeExamSelection();}
 }
 
 function fmtExamElapsed(seconds){
