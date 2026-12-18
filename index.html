@@ -223,6 +223,7 @@ select option{background:var(--bg3)}
 .exam-sim-content{background:#fff;overflow:auto;padding:30px clamp(24px,4vw,70px) 42px}
 .exam-sim-qnum{text-align:center;font-size:28px;font-weight:700;line-height:1.2;margin:0 0 20px;color:#111827}
 .exam-sim-topic{text-align:center;font-size:12px;color:#374151;margin:0 auto 34px;max-width:930px}
+.exam-sim-correction{display:flex;justify-content:flex-end;max-width:1080px;margin:-18px auto 20px}
 .exam-sim-question-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,380px);gap:34px;align-items:start;max-width:1080px;margin:0 auto}
 .exam-sim-question-row.no-media{grid-template-columns:minmax(0,780px);justify-content:center}
 .exam-sim-stem{font-size:19px;line-height:1.45;color:#1f2937;margin-bottom:18px}
@@ -1726,6 +1727,8 @@ body:not(.light-mode) .question-media img{border-color:rgba(255,255,255,.18)}
 .quiz-correction-button:hover,.quiz-correction-button:focus-visible{background:#ffcb24;border-color:#a77900;color:#241900}
 .quiz-correction-button.is-flagged{border-color:#61b787;background:#d9f5e6;color:#145d38;box-shadow:none}
 .quiz-correction-button:disabled{cursor:default}
+.question-correction-dialog textarea{display:block;width:100%;min-height:130px;padding:11px 12px;border:1px solid var(--border2);border-radius:8px;background:var(--bg3);color:var(--text);font:inherit;resize:vertical}
+.question-correction-dialog p{font-size:13px;line-height:1.5;color:var(--text2);margin:0 0 12px}
 .needs-correction-queue{border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin:12px 0;background:var(--bg2)}
 .needs-correction-queue summary{cursor:pointer;font-size:13px;font-weight:750;color:var(--text)}
 .needs-correction-list{display:grid;gap:10px;max-height:400px;overflow:auto;padding:10px 4px 2px}
@@ -2174,6 +2177,17 @@ table input,.quiz-table-editor input,.tbl-editor input{width:100%!important;min-
 <div id="condition-modal" class="modal-overlay hidden">
   <div class="modal" style="max-width:700px">
     <div id="condition-modal-body"></div>
+  </div>
+</div>
+
+<div id="question-correction-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeQuestionCorrectionDialog()" onkeydown="if(event.key==='Escape')closeQuestionCorrectionDialog()">
+  <div class="modal question-correction-dialog" role="dialog" aria-modal="true" aria-labelledby="question-correction-title">
+    <h2 id="question-correction-title" class="modal-title">Send for correction</h2>
+    <p>What needs correction? Add a note so it can be fixed in the question bank.</p>
+    <form onsubmit="submitQuestionCorrectionNote(event)">
+      <textarea id="question-correction-note" aria-label="What needs correction" placeholder="Describe the problem with the question, choices, answer, or explanation."></textarea>
+      <div class="flex gap-8 mt-16"><button class="btn btn-ghost" type="button" onclick="closeQuestionCorrectionDialog()">Cancel</button><button class="btn btn-primary ml-auto" type="submit">Send for correction</button></div>
+    </form>
   </div>
 </div>
 
@@ -7812,14 +7826,34 @@ async function markQuestionSourceReviewed(id,button){
   await renderQuestionBankAtPosition(position);
 }
 
-async function toggleQuestionNeedsCorrection(id,needsCorrection,button){
+let questionCorrectionNoteResolve=null;
+function requestQuestionCorrectionNote(){
+  const modal=document.getElementById('question-correction-modal');
+  const note=document.getElementById('question-correction-note');
+  if(!modal||!note||questionCorrectionNoteResolve)return Promise.resolve(null);
+  note.value='';
+  modal.classList.remove('hidden');
+  note.focus();
+  return new Promise(resolve=>{questionCorrectionNoteResolve=resolve;});
+}
+function closeQuestionCorrectionDialog(value=null){
+  document.getElementById('question-correction-modal')?.classList.add('hidden');
+  const resolve=questionCorrectionNoteResolve;
+  questionCorrectionNoteResolve=null;
+  if(resolve)resolve(value);
+}
+function submitQuestionCorrectionNote(event){
+  event.preventDefault();
+  closeQuestionCorrectionDialog(document.getElementById('question-correction-note')?.value.trim()||'');
+}
+async function toggleQuestionNeedsCorrection(id,needsCorrection,button,source='quiz'){
   if(!id||!sb)return;
   const position=captureQuestionBankPosition(button,id);
   let correctionNote='';
   if(needsCorrection){
-    const entered=window.prompt('What needs correction? Describe the issue so the admin knows what to fix.');
-    if(entered===null)return;
-    correctionNote=entered.trim()||'Flagged during a quiz; compare the question, choices, answer, and explanation with the source.';
+    const entered=await requestQuestionCorrectionNote();
+    if(entered===null){button?.focus();return;}
+    correctionNote=entered||`Flagged during ${source==='exam'?'a practice exam':'a quiz'}; compare the question, choices, answer, and explanation with the source.`;
   }
   if(button)button.disabled=true;
   const {data,error}=await sb.from('mlsboc_questions').update({needs_correction:needsCorrection,correction_notes:needsCorrection?correctionNote:''}).eq('id',id).select('id,subject,needs_correction,correction_notes').single();
@@ -8376,6 +8410,11 @@ function setExamReviewSubject(subject){
   if(el)renderQuizResults(el,true);
   document.getElementById('exam-review-results')?.scrollIntoView({block:'start'});
 }
+function practiceExamCorrectionButton(q){
+  if(!q?.id)return '';
+  const sent=!!q.needs_correction;
+  return `<button type="button" class="quiz-correction-button${sent?' is-flagged':''}" aria-pressed="${sent}" ${sent?'disabled':''} onclick="toggleQuestionNeedsCorrection('${jsAttr(q.id)}',true,this,'exam')">${sent?'✓ Sent for Review':'⚑ Send for correction'}</button>`;
+}
 function renderExamReviewCard(entry){
   const {q,given,index,result,subject}=entry;
   const givenText=given==='?'?'(answer unavailable in saved review)':given?(q['option_'+given]||given):'(unanswered)';
@@ -8385,6 +8424,7 @@ function renderExamReviewCard(entry){
       <strong>Exam Q${index+1} · ${esc(subjectDisplayName(subject))}${sourceLabel?' · '+esc(sourceLabel):''}</strong>
       <span class="exam-review-status ${result==='Correct'?'is-correct':result==='Unanswered'?'is-unanswered':'is-incorrect'}">${result}</span>
     </div>
+    <div class="quiz-correction-actions">${practiceExamCorrectionButton(q)}</div>
     <div class="missed-q">${renderQuestionWithMedia(q)}</div>
     ${q.table_data&&tblHasContent(q.table_data)?`<div style="margin:6px 0">${renderDataTable(q.table_data,{small:true})}</div>`:''}
     <details class="exam-review-choices"><summary>Show all answer choices</summary>
@@ -15250,6 +15290,7 @@ function renderAllExam(v){
       ${allQuestionNumbers()}
     </aside><main class="exam-sim-content">
       <h1 class="exam-sim-qnum">Question ${index+1} of ${appState.allQ.length}</h1><div class="exam-sim-topic">${esc(allExamTopicPath(q))}</div>
+      <div class="exam-sim-correction">${practiceExamCorrectionButton(q)}</div>
       <div class="exam-sim-question-row ${media?'':'no-media'}"><section>
         <div class="exam-sim-stem">${renderStructuredQuizQuestion(q)}</div><div class="exam-sim-directions">Please select the single best answer</div>
         <div class="exam-sim-options">${['a','b','c','d'].map(opt=>`<label class="exam-sim-option ${reveal?(opt===q.correct_answer?'is-correct':opt===answered?'is-incorrect':''):''}"><input type="radio" name="exam-answer" value="${opt}" ${draft===opt?'checked':''} ${locked?'disabled':''} onchange="selectAllAnswer('${opt}')"><span><b>${opt.toUpperCase()}.</b> ${esc(q['option_'+opt]||'')}</span></label>`).join('')}</div>
