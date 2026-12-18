@@ -6677,6 +6677,7 @@ async function renderTab(){
 const STUDY_REVIEW_BLOOD_BANK_FIRST_CARD=464;
 const STUDY_REVIEW_BLOOD_BANK_LAST_CARD=536;
 const STUDY_REVIEW_BLOOD_BANK_CARD_COUNT=STUDY_REVIEW_BLOOD_BANK_LAST_CARD-STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+2;
+const STUDY_REVIEW_PW_HASH='a746222f09d85605c52d4e636788d6ffdc274698b98b8c5f3244c06958683a69';
 const studyReviewState={cardIndex:0,unlocked:false,error:''};
 function studyReviewBloodBankCard(){
   const index=studyReviewState.cardIndex;
@@ -6691,11 +6692,11 @@ function studyReviewBloodBankCard(){
 }
 async function unlockStudyReview(event){
   event.preventDefault();
-  const password=document.getElementById('study-review-admin-password')?.value||'';
-  if(!password){studyReviewState.error='Enter the admin password.';renderTab();return;}
+  const password=document.getElementById('study-review-password')?.value||'';
+  if(!password){studyReviewState.error='Enter the Study Review password.';renderTab();return;}
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(password));
   const hash=Array.from(new Uint8Array(bytes)).map(byte=>byte.toString(16).padStart(2,'0')).join('');
-  if(hash!==ADMIN_PW_HASH){studyReviewState.error='Incorrect admin password.';renderTab();return;}
+  if(hash!==STUDY_REVIEW_PW_HASH){studyReviewState.error='Incorrect Study Review password.';renderTab();return;}
   studyReviewState.unlocked=true;studyReviewState.error='';studyReviewState.cardIndex=0;
   renderTab();
 }
@@ -6704,8 +6705,28 @@ function lockStudyReview(){
   renderTab();
 }
 function moveStudyReviewCard(step){
-  studyReviewState.cardIndex=Math.max(0,Math.min(STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1,studyReviewState.cardIndex+step));
-  if(appState.view==='subject'&&appState.subjectTab==='studyReview')renderTab();
+  const nextIndex=Math.max(0,Math.min(STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1,studyReviewState.cardIndex+step));
+  if(nextIndex===studyReviewState.cardIndex)return;
+  studyReviewState.cardIndex=nextIndex;
+  if(appState.view!=='subject'||appState.subjectTab!=='studyReview')return;
+  const card=studyReviewBloodBankCard();
+  const image=document.getElementById('study-review-card-image');
+  const title=document.getElementById('study-review-card-title');
+  const detail=document.getElementById('study-review-card-detail');
+  const count=document.getElementById('study-review-card-count');
+  const previous=document.getElementById('study-review-previous');
+  const next=document.getElementById('study-review-next');
+  if(!image||!title||!detail||!count||!previous||!next){renderTab();return;}
+  title.textContent=card.title;
+  detail.textContent=`${card.label} · PDF page ${card.pdfPage}`;
+  count.textContent=`Page ${nextIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}`;
+  previous.disabled=nextIndex===0;
+  next.disabled=nextIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1;
+  image.alt=`Blood Bank review, ${card.label}`;
+  image.src=`assets/study-review/blood-bank/${card.file}`;
+  studyReviewState.error='';
+  const message=document.getElementById('study-review-error');
+  if(message){message.textContent='';message.classList.add('hidden');}
 }
 function studyReviewImageError(){
   studyReviewState.error='This card image could not load. Please refresh and try again.';
@@ -6719,9 +6740,9 @@ function renderStudyReviewTab(el){
   el.innerHTML=`<div class="study-review-shell">
     <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank layout is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One card at a time':'Coming next'}</span></div>
     <div class="study-review-book">
-      ${bloodBank?`<div class="study-review-toolbar"><div><strong>${esc(card.title)}</strong><br><span>${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${ready?'<button class="btn btn-ghost btn-sm" onclick="lockStudyReview()">Lock review</button>':''}</div>`:''}
-      ${ready?`<div class="study-review-page"><img src="assets/study-review/blood-bank/${card.file}" alt="Blood Bank review, ${esc(card.label)}" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span>Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
-        bloodBank?'<div class="study-review-empty"><strong>Enter admin password to view review</strong><p>Open the Blood Bank cards with the same password used for Admin. This does not turn on full Admin mode.</p><form class="study-review-password-form" onsubmit="unlockStudyReview(event)"><input id="study-review-admin-password" type="password" autocomplete="current-password" aria-label="Admin password" required><button class="btn btn-primary btn-sm" type="submit">Open review</button></form></div>':'<div class="study-review-empty"><strong>One subject at a time</strong><p>Blood Bank is ready. Other subjects will follow after you review this layout.</p></div>'}
+      ${bloodBank?`<div class="study-review-toolbar"><div><strong id="study-review-card-title">${esc(card.title)}</strong><br><span id="study-review-card-detail">${esc(card.label)} · PDF page ${card.pdfPage}</span></div>${ready?'<button class="btn btn-ghost btn-sm" onclick="lockStudyReview()">Lock review</button>':''}</div>`:''}
+      ${ready?`<div class="study-review-page"><img id="study-review-card-image" src="assets/study-review/blood-bank/${card.file}" alt="Blood Bank review, ${esc(card.label)}" width="1074" height="760" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button id="study-review-previous" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span id="study-review-card-count">Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button id="study-review-next" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
+        bloodBank?'<div class="study-review-empty"><strong>Enter Study Review password</strong><form class="study-review-password-form" onsubmit="unlockStudyReview(event)"><input id="study-review-password" type="password" autocomplete="off" aria-label="Study Review password" required><button class="btn btn-primary btn-sm" type="submit">Open review</button></form></div>':'<div class="study-review-empty"><strong>One subject at a time</strong><p>Blood Bank is ready. Other subjects will follow after you review this layout.</p></div>'}
       ${studyReviewState.error&&bloodBank?`<p id="study-review-error" class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:'<p id="study-review-error" class="study-review-error hidden" role="alert"></p>'}
     </div>
     <p class="study-review-foot">Source: Valerie Dietz Polansky and Nadine M. Lerret, <em>Quick Review Cards for Medical Laboratory Science</em>, 3rd ed., F. A. Davis Company, 2022. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
