@@ -583,7 +583,7 @@
   }
 
   body.rh-haplotype-game .rh-mode-tabs{
-    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-columns:repeat(3,minmax(0,1fr));
   }
 
   body.rh-haplotype-game .rh-mode-tab{
@@ -702,6 +702,32 @@
     display:flex;
     justify-content:flex-end;
   }
+  body.rh-haplotype-game .rh-export-bar[hidden]{display:none !important}
+
+  .rh-quick-grid{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:12px;
+  }
+
+  .rh-quick-card{
+    background:var(--panel);
+    border:2px solid #ddd4c4;
+    border-radius:12px;
+    padding:16px;
+    box-shadow:var(--shadow);
+  }
+
+  .rh-quick-card h2{font-size:1.1rem;margin:0 0 10px}
+  .rh-quick-card ol{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+  .rh-quick-card li,.rh-quick-rare{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 9px;border-radius:7px;background:#fff;font-size:.95rem}
+  .rh-quick-card strong{font-size:1.1rem;white-space:nowrap}
+  .rh-quick-rare{display:block;margin-top:9px;line-height:1.5}
+  .rh-quick-rare strong{white-space:normal}
+  .rh-quick-note{font-size:.85rem;line-height:1.5;margin:0 0 12px}
+  html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card{background:#1b2235;border-color:#74809f}
+  html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card li,
+  html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-rare{background:#252d44}
 
   .rh-print-area{
     display:none;
@@ -711,6 +737,8 @@
     body.rh-haplotype-game .rh-mode-tabs{
       grid-template-columns:1fr;
     }
+
+    .rh-quick-grid{grid-template-columns:1fr}
 
     body.rh-haplotype-game .rh-rank-layout,
     body.rh-haplotype-game .rh-translation-layout{
@@ -731,6 +759,8 @@
   }
 
   @media print{
+    html[data-mls-theme="dark"] body.rh-haplotype-game .rh-print-area,
+    html[data-mls-theme="dark"] body.rh-haplotype-game .rh-print-area *{color:#000 !important;background:#fff !important}
     body.rh-haplotype-game{
       background:#fff !important;
       color:#000 !important;
@@ -821,6 +851,12 @@
       height:22pt;
     }
 
+    .rh-translation-print th{text-transform:none !important}
+    .rh-quick-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8pt}
+    .rh-quick-card{border:1.5pt solid #000;background:#fff;box-shadow:none;padding:10pt}
+    .rh-quick-card h2{font-size:12pt}
+    .rh-quick-card li,.rh-quick-rare{background:#fff;border-bottom:1pt solid #aaa;font-size:10pt;padding:4pt}
+
     @page{
       size:letter landscape;
       margin:0.5in;
@@ -843,15 +879,16 @@
 
   <header>
     <div>
-      <h1>🩸 Rh Haplotype Frequency – Rank It!</h1>
-      <p>Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.</p>
+      <h1 id="rhPageTitle">🩸 Rh Haplotype Frequency – Rank It!</h1>
+      <p id="rhPageIntro">Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.</p>
     </div>
-    <div class="badge">2 Tabs</div>
+    <div class="badge">3 Tabs</div>
   </header>
 
   <div class="rh-mode-tabs" aria-label="Rh game modes">
     <button type="button" class="rh-mode-tab active" data-rh-tab="rank">Rank Wiener</button>
     <button type="button" class="rh-mode-tab" data-rh-tab="translate">Wiener → Fisher-Race</button>
+    <button type="button" class="rh-mode-tab" data-rh-tab="guide">Quick Rank Guide</button>
   </div>
 
   <div class="rh-export-bar">
@@ -899,6 +936,15 @@
         <div id="translateFisherWrap"></div>
       </div>
     </div>
+  </section>
+
+  <section class="rh-tab-panel" data-rh-panel="guide">
+    <div class="section-controls">
+      <strong>Quick Rank Guide</strong>
+      <button id="rhExportQuickBtn" class="printBtn">Export Quick Guide</button>
+    </div>
+    <p class="rh-quick-note">Read each population from highest rank down. Wiener symbols are in parentheses; haplotypes below 4 are grouped together.</p>
+    <div id="rhQuickGuide" class="rh-quick-grid"></div>
   </section>
 
   <section class="donor-section">
@@ -965,40 +1011,40 @@
    RH HAPLOTYPE SECTION
 ========================= */
 
-const WEINERS = ["R0","R1","R2","RZ","r","r’","r’’","rY"];
+const WEINERS = ["R0","R1","R2","Rz","r","r’","r’’","ry"];
 const FISHERS = ["Dce","DCe","DcE","DCE","dce","dCe","dcE","dCE"];
 const RANK_COLS = ["weiner"];
 const TRANSLATION_ANSWERS = {
   "R0": "Dce",
   "R1": "DCe",
   "R2": "DcE",
-  "RZ": "DCE",
+  "Rz": "DCE",
   "r": "dce",
   "r’": "dCe",
   "r’’": "dcE",
-  "rY": "dCE"
+  "ry": "dCE"
 };
 
 const FREQUENCY_ROWS = [
   { weiner: "R0", fisher: "Dce", white: "4", black: "44", asian: "3" },
   { weiner: "R1", fisher: "DCe", white: "42", black: "17", asian: "70" },
   { weiner: "R2", fisher: "DcE", white: "14", black: "11", asian: "21" },
-  { weiner: "RZ", fisher: "DCE", white: "0.2", black: "0", asian: "1" },
+  { weiner: "Rz", fisher: "DCE", white: "0.2", black: "0", asian: "1" },
   { weiner: "r", fisher: "dce", white: "37", black: "26", asian: "3" },
   { weiner: "r’", fisher: "dCe", white: "2", black: "2", asian: "2" },
   { weiner: "r’’", fisher: "dcE", white: "1", black: "0.01", asian: "0.01" },
-  { weiner: "rY", fisher: "dCE", white: "0.01", black: "0.01", asian: "0.01" }
+  { weiner: "ry", fisher: "dCE", white: "0.01", black: "0.01", asian: "0.01" }
 ];
 
 const ANSWERS = {
   white: {
-    weiner: ["R1","r","R2","R0","r’","r’’","RZ","rY"]
+    weiner: ["R1","r","R2","R0","r’","r’’","Rz","ry"]
   },
   black: {
-    weiner: ["R0","r","R1","R2","r’","r’’","rY","RZ"]
+    weiner: ["R0","r","R1","R2","r’","r’’","ry","Rz"]
   },
   asian: {
-    weiner: ["R1","R2","R0","r","r’","RZ","r’’","rY"]
+    weiner: ["R1","R2","R0","r","r’","Rz","r’’","ry"]
   }
 };
 
@@ -1629,7 +1675,11 @@ function setupRhTabs(){
   document.querySelectorAll("[data-rh-tab]").forEach(tab => {
     tab.addEventListener("click", () => {
       const next = tab.getAttribute("data-rh-tab");
+      const guide = next === "guide";
       clearTapSelections();
+      document.getElementById("rhPageTitle").textContent = guide ? "🩸 Rh Haplotype Quick Rank Guide" : "🩸 Rh Haplotype Frequency – Rank It!";
+      document.getElementById("rhPageIntro").textContent = guide ? "Memorize the most common Wiener haplotypes in rank order." : "Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.";
+      document.querySelector(".rh-export-bar").hidden = guide;
       document.querySelectorAll("[data-rh-tab]").forEach(btn => {
         btn.classList.toggle("active", btn === tab);
       });
@@ -1656,6 +1706,35 @@ function blankCell(){
 function printCell(value){
   const normalized = String(value || "").trim();
   return normalized ? escapeHtml(normalized) : blankCell();
+}
+
+function quickGuideCards(){
+  return GROUPS.map(group => {
+    const ranked = ANSWERS[group.key].weiner.map((weiner, index) => ({
+      rank: index + 1,
+      weiner,
+      common: Number(frequencyFor(weiner, group.key)) >= 4
+    }));
+    const common = ranked.filter(item => item.common);
+    const rare = ranked.filter(item => !item.common);
+    return `<article class="rh-quick-card">
+      <h2>${escapeHtml(group.label)}</h2>
+      <ol>${common.map(item => `<li><span>Rank ${item.rank}</span><strong>(${escapeHtml(item.weiner)})</strong></li>`).join("")}</ol>
+      <div class="rh-quick-rare"><span>Remaining (&lt;4):</span> <strong>(${rare.map(item => escapeHtml(item.weiner)).join(", ")})</strong></div>
+    </article>`;
+  }).join("");
+}
+
+function renderQuickGuide(){
+  document.getElementById("rhQuickGuide").innerHTML = quickGuideCards();
+}
+
+function buildQuickPrintSheet(){
+  return `<section class="rh-print-sheet">
+    <h1 class="rh-print-title">Rh Haplotype Quick Rank Guide</h1>
+    <p class="rh-print-note">Ranks and Wiener symbols only. Haplotypes below 4 are grouped.</p>
+    <div class="rh-quick-grid">${quickGuideCards()}</div>
+  </section>`;
 }
 
 function currentRankPrintValue(group, rank, col){
@@ -1718,6 +1797,13 @@ function buildCombinedPrintSheet(){
 function exportCombinedChart(){
   const printArea = document.getElementById("rhPrintArea");
   printArea.innerHTML = buildCombinedPrintSheet();
+  printArea.setAttribute("aria-hidden", "false");
+  setTimeout(() => window.print(), 50);
+}
+
+function exportQuickGuide(){
+  const printArea = document.getElementById("rhPrintArea");
+  printArea.innerHTML = buildQuickPrintSheet();
   printArea.setAttribute("aria-hidden", "false");
   setTimeout(() => window.print(), 50);
 }
@@ -2045,12 +2131,14 @@ document.getElementById("rhShowAnswersBtn").addEventListener("click", showRhAnsw
 document.getElementById("translateShowAnswersBtn").addEventListener("click", showTranslationAnswers);
 document.getElementById("donorShowAnswersBtn").addEventListener("click", showDonorAnswers);
 document.getElementById("rhExportCombinedBtn").addEventListener("click", exportCombinedChart);
+document.getElementById("rhExportQuickBtn").addEventListener("click", exportQuickGuide);
 
 setupRhTabs();
 buildBanks();
 buildTables();
 buildTranslationBank();
 buildTranslationTable();
+renderQuickGuide();
 buildDonorBanks();
 buildDonorTable();
 resetRh();
