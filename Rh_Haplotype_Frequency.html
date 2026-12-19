@@ -724,6 +724,7 @@
   .rh-quick-card strong{font-size:1.1rem;white-space:nowrap}
   .rh-quick-rare{display:block;margin-top:9px;line-height:1.5}
   .rh-quick-rare strong{white-space:normal}
+  .rh-quick-blank{letter-spacing:.03em}
   .rh-quick-note{font-size:.85rem;line-height:1.5;margin:0 0 12px}
   html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card{background:#1b2235;border-color:#74809f}
   html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card li,
@@ -941,10 +942,12 @@
   <section class="rh-tab-panel" data-rh-panel="guide">
     <div class="section-controls">
       <strong>Quick Rank Guide</strong>
-      <button id="rhExportQuickBtn" class="printBtn">Export Quick Guide</button>
+      <button id="rhQuickShowAnswersBtn" class="checkBtn">Show answers</button>
+      <button id="rhQuickResetBtn" class="resetBtn">↺ Reset to blank</button>
+      <button id="rhExportQuickBtn" class="printBtn">Export Blank Guide</button>
     </div>
-    <p class="rh-quick-note">Read each population from highest rank down. Wiener symbols are in parentheses; haplotypes below 4 are grouped together.</p>
-    <div id="rhQuickGuide" class="rh-quick-grid"></div>
+    <p class="rh-quick-note">Recall each rank as Wiener (Fisher–Race), then show answers. Haplotypes below 4 share one group.</p>
+    <div id="rhQuickGuide" class="rh-quick-grid" aria-live="polite"></div>
   </section>
 
   <section class="donor-section">
@@ -1056,6 +1059,7 @@ const GROUPS = [
 
 const state = {};
 const translationState = {};
+let quickGuideRevealed = false;
 let dragItem = null;
 let dragFrom = null;
 let selectedRankItem = null;
@@ -1678,7 +1682,7 @@ function setupRhTabs(){
       const guide = next === "guide";
       clearTapSelections();
       document.getElementById("rhPageTitle").textContent = guide ? "🩸 Rh Haplotype Quick Rank Guide" : "🩸 Rh Haplotype Frequency – Rank It!";
-      document.getElementById("rhPageIntro").textContent = guide ? "Memorize the most common Wiener haplotypes in rank order." : "Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.";
+      document.getElementById("rhPageIntro").textContent = guide ? "Memorize Wiener (Fisher–Race) in rank order." : "Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.";
       document.querySelector(".rh-export-bar").hidden = guide;
       document.querySelectorAll("[data-rh-tab]").forEach(btn => {
         btn.classList.toggle("active", btn === tab);
@@ -1708,7 +1712,7 @@ function printCell(value){
   return normalized ? escapeHtml(normalized) : blankCell();
 }
 
-function quickGuideCards(){
+function quickGuideCards(revealed = quickGuideRevealed){
   return GROUPS.map(group => {
     const ranked = ANSWERS[group.key].weiner.map((weiner, index) => ({
       rank: index + 1,
@@ -1717,23 +1721,35 @@ function quickGuideCards(){
     }));
     const common = ranked.filter(item => item.common);
     const rare = ranked.filter(item => !item.common);
+    const pair = weiner => `${escapeHtml(weiner)} (${escapeHtml(TRANSLATION_ANSWERS[weiner])})`;
     return `<article class="rh-quick-card">
       <h2>${escapeHtml(group.label)}</h2>
-      <ol>${common.map(item => `<li><span>Rank ${item.rank}</span><strong>(${escapeHtml(item.weiner)})</strong></li>`).join("")}</ol>
-      <div class="rh-quick-rare"><span>Remaining (&lt;4):</span> <strong>(${rare.map(item => escapeHtml(item.weiner)).join(", ")})</strong></div>
+      <ol>${common.map(item => `<li><span>Rank ${item.rank}</span><strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? pair(item.weiner) : "_____ (_____)"}</strong></li>`).join("")}</ol>
+      <div class="rh-quick-rare"><span>Remaining (&lt;4):</span> <strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? rare.map(item => pair(item.weiner)).join(", ") : "________________________"}</strong></div>
     </article>`;
   }).join("");
 }
 
 function renderQuickGuide(){
-  document.getElementById("rhQuickGuide").innerHTML = quickGuideCards();
+  document.getElementById("rhQuickGuide").innerHTML = quickGuideCards(quickGuideRevealed);
+  document.getElementById("rhExportQuickBtn").textContent = quickGuideRevealed ? "Export Answer Guide" : "Export Blank Guide";
+}
+
+function showQuickGuideAnswers(){
+  quickGuideRevealed = true;
+  renderQuickGuide();
+}
+
+function resetQuickGuide(){
+  quickGuideRevealed = false;
+  renderQuickGuide();
 }
 
 function buildQuickPrintSheet(){
   return `<section class="rh-print-sheet">
-    <h1 class="rh-print-title">Rh Haplotype Quick Rank Guide</h1>
-    <p class="rh-print-note">Ranks and Wiener symbols only. Haplotypes below 4 are grouped.</p>
-    <div class="rh-quick-grid">${quickGuideCards()}</div>
+    <h1 class="rh-print-title">Rh Haplotype Quick Rank Guide · ${quickGuideRevealed ? "Answers" : "Blank"}</h1>
+    <p class="rh-print-note">Rank · Wiener (Fisher–Race). Haplotypes below 4 are grouped.</p>
+    <div class="rh-quick-grid">${quickGuideCards(quickGuideRevealed)}</div>
   </section>`;
 }
 
@@ -2132,6 +2148,8 @@ document.getElementById("translateShowAnswersBtn").addEventListener("click", sho
 document.getElementById("donorShowAnswersBtn").addEventListener("click", showDonorAnswers);
 document.getElementById("rhExportCombinedBtn").addEventListener("click", exportCombinedChart);
 document.getElementById("rhExportQuickBtn").addEventListener("click", exportQuickGuide);
+document.getElementById("rhQuickShowAnswersBtn").addEventListener("click", showQuickGuideAnswers);
+document.getElementById("rhQuickResetBtn").addEventListener("click", resetQuickGuide);
 
 setupRhTabs();
 buildBanks();
