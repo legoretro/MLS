@@ -726,6 +726,9 @@
   .rh-quick-rare strong{white-space:normal}
   .rh-quick-blank{letter-spacing:.03em}
   .rh-quick-note{font-size:.85rem;line-height:1.5;margin:0 0 12px}
+  .rh-quick-export{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+  .rh-quick-export label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+  .rh-quick-export input{accent-color:var(--bb-red, #c91643)}
   html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card{background:#1b2235;border-color:#74809f}
   html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-card li,
   html[data-mls-theme="dark"] body.rh-haplotype-game .rh-quick-rare{background:#252d44}
@@ -941,13 +944,15 @@
 
   <section class="rh-tab-panel" data-rh-panel="guide">
     <div class="section-controls">
-      <strong>Quick Rank Guide</strong>
       <button id="rhQuickShowAnswersBtn" class="checkBtn">Show answers</button>
       <button id="rhQuickResetBtn" class="resetBtn">↺ Reset to blank</button>
-      <button id="rhExportQuickBtn" class="printBtn">Export Blank Guide</button>
     </div>
-    <p class="rh-quick-note">Recall each rank as Wiener (Fisher–Race), then show answers. Haplotypes below 4 share one group.</p>
     <div id="rhQuickGuide" class="rh-quick-grid" aria-live="polite"></div>
+    <div class="rh-quick-export" role="group" aria-label="Export sections">
+      <label><input id="rhExportGuideChoice" type="checkbox" checked> Guide</label>
+      <label><input id="rhExportTranslationChoice" type="checkbox"> Wiener → Fisher–Race</label>
+      <button id="rhExportQuickBtn" class="printBtn">Export selected</button>
+    </div>
   </section>
 
   <section class="donor-section">
@@ -1682,7 +1687,7 @@ function setupRhTabs(){
       const guide = next === "guide";
       clearTapSelections();
       document.getElementById("rhPageTitle").textContent = guide ? "🩸 Rh Haplotype Quick Rank Guide" : "🩸 Rh Haplotype Frequency – Rank It!";
-      document.getElementById("rhPageIntro").textContent = guide ? "Memorize Wiener (Fisher–Race) in rank order." : "Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.";
+      document.getElementById("rhPageIntro").textContent = guide ? "Greatest to least frequency." : "Rank each population from greatest to least. Drop the Wiener symbol, then type the matching frequency number beside it.";
       document.querySelector(".rh-export-bar").hidden = guide;
       document.querySelectorAll("[data-rh-tab]").forEach(btn => {
         btn.classList.toggle("active", btn === tab);
@@ -1724,15 +1729,14 @@ function quickGuideCards(revealed = quickGuideRevealed){
     const pair = weiner => `${escapeHtml(weiner)} (${escapeHtml(TRANSLATION_ANSWERS[weiner])})`;
     return `<article class="rh-quick-card">
       <h2>${escapeHtml(group.label)}</h2>
-      <ol>${common.map(item => `<li><span>Rank ${item.rank}</span><strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? pair(item.weiner) : "_____ (_____)"}</strong></li>`).join("")}</ol>
-      <div class="rh-quick-rare"><span>Remaining (&lt;4):</span> <strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? rare.map(item => pair(item.weiner)).join(", ") : "________________________"}</strong></div>
+      <ol>${common.map(item => `<li><span>${item.rank}.</span><strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? pair(item.weiner) : "_____ (_____)"}</strong></li>`).join("")}</ol>
+      <div class="rh-quick-rare"><span>&lt;4:</span> <strong${revealed ? "" : ' class="rh-quick-blank"'}>${revealed ? rare.map(item => pair(item.weiner)).join(", ") : "________________________"}</strong></div>
     </article>`;
   }).join("");
 }
 
 function renderQuickGuide(){
   document.getElementById("rhQuickGuide").innerHTML = quickGuideCards(quickGuideRevealed);
-  document.getElementById("rhExportQuickBtn").textContent = quickGuideRevealed ? "Export Answer Guide" : "Export Blank Guide";
 }
 
 function showQuickGuideAnswers(){
@@ -1745,11 +1749,14 @@ function resetQuickGuide(){
   renderQuickGuide();
 }
 
-function buildQuickPrintSheet(){
+function buildQuickPrintSheet(includeGuide, includeTranslation){
+  const title = includeGuide && includeTranslation ? "Rh Haplotype Guide" : includeGuide ? "Rh Haplotype Quick Guide" : "Wiener to Fisher–Race";
+  const translationHeaders = WEINERS.map(weiner => `<th>${escapeHtml(weiner)}</th>`).join("");
+  const translationCells = WEINERS.map(weiner => `<td>${quickGuideRevealed ? escapeHtml(TRANSLATION_ANSWERS[weiner]) : blankCell()}</td>`).join("");
   return `<section class="rh-print-sheet">
-    <h1 class="rh-print-title">Rh Haplotype Quick Rank Guide · ${quickGuideRevealed ? "Answers" : "Blank"}</h1>
-    <p class="rh-print-note">Rank · Wiener (Fisher–Race). Haplotypes below 4 are grouped.</p>
-    <div class="rh-quick-grid">${quickGuideCards(quickGuideRevealed)}</div>
+    <h1 class="rh-print-title">${title} · ${quickGuideRevealed ? "Answers" : "Blank"}</h1>
+    ${includeGuide ? `<p class="rh-print-note">Greatest to least frequency.</p><div class="rh-quick-grid">${quickGuideCards(quickGuideRevealed)}</div>` : ""}
+    ${includeTranslation ? `<div class="rh-print-section"><h2 class="rh-print-subtitle">Wiener to Fisher–Race</h2><table class="rh-print-table rh-translation-print"><tbody><tr>${translationHeaders}</tr><tr>${translationCells}</tr></tbody></table></div>` : ""}
   </section>`;
 }
 
@@ -1818,10 +1825,17 @@ function exportCombinedChart(){
 }
 
 function exportQuickGuide(){
+  const includeGuide = document.getElementById("rhExportGuideChoice").checked;
+  const includeTranslation = document.getElementById("rhExportTranslationChoice").checked;
+  if(!includeGuide && !includeTranslation) return;
   const printArea = document.getElementById("rhPrintArea");
-  printArea.innerHTML = buildQuickPrintSheet();
+  printArea.innerHTML = buildQuickPrintSheet(includeGuide, includeTranslation);
   printArea.setAttribute("aria-hidden", "false");
   setTimeout(() => window.print(), 50);
+}
+
+function updateQuickExportButton(){
+  document.getElementById("rhExportQuickBtn").disabled = !document.getElementById("rhExportGuideChoice").checked && !document.getElementById("rhExportTranslationChoice").checked;
 }
 
 window.addEventListener("afterprint", () => {
@@ -2148,6 +2162,8 @@ document.getElementById("translateShowAnswersBtn").addEventListener("click", sho
 document.getElementById("donorShowAnswersBtn").addEventListener("click", showDonorAnswers);
 document.getElementById("rhExportCombinedBtn").addEventListener("click", exportCombinedChart);
 document.getElementById("rhExportQuickBtn").addEventListener("click", exportQuickGuide);
+document.getElementById("rhExportGuideChoice").addEventListener("change", updateQuickExportButton);
+document.getElementById("rhExportTranslationChoice").addEventListener("change", updateQuickExportButton);
 document.getElementById("rhQuickShowAnswersBtn").addEventListener("click", showQuickGuideAnswers);
 document.getElementById("rhQuickResetBtn").addEventListener("click", resetQuickGuide);
 
