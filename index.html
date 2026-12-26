@@ -2086,7 +2086,7 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 .study-review-toolbar strong{font-size:15px;color:var(--text)}
 .study-review-toolbar span{font-size:12px;color:var(--text2)}
 .study-review-page{width:90%;max-width:900px;margin:auto;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 15px 34px rgba(20,35,65,.16)}
-.study-review-blood-bank .study-review-page{width:76.5%;max-width:765px}
+.study-review-card-reader .study-review-page{width:76.5%;max-width:765px}
 .study-review-page img{display:block;width:100%;height:auto;background:#fff}
 .study-review-pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .study-review-pager span{font-size:13px;font-weight:700;color:var(--text2)}
@@ -6704,24 +6704,34 @@ const STUDY_REVIEW_BLOOD_BANK_FIRST_CARD=464;
 const STUDY_REVIEW_BLOOD_BANK_LAST_CARD=536;
 const STUDY_REVIEW_BLOOD_BANK_CARD_COUNT=STUDY_REVIEW_BLOOD_BANK_LAST_CARD-STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+2;
 const STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION='hd2';
-const studyReviewState={cardIndex:0,error:''};
-function studyReviewBloodBankCard(){
+const STUDY_REVIEW_CHEMISTRY_FIRST_CARD=86;
+const STUDY_REVIEW_CHEMISTRY_LAST_CARD=154;
+const STUDY_REVIEW_CHEMISTRY_CARD_COUNT=STUDY_REVIEW_CHEMISTRY_LAST_CARD-STUDY_REVIEW_CHEMISTRY_FIRST_CARD+2;
+const STUDY_REVIEW_CHEMISTRY_IMAGE_VERSION='hd1';
+const studyReviewState={subject:'',cardIndex:0,error:''};
+function studyReviewConfig(){
+  if(appState.subject==='blood_bank')return {name:'Blood Bank',subtitle:'Immunohematology Review',folder:'blood-bank',count:STUDY_REVIEW_BLOOD_BANK_CARD_COUNT,version:STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION,first:STUDY_REVIEW_BLOOD_BANK_FIRST_CARD,firstPage:245,coverPage:244,coverTitle:'Section 6 · Immunohematology'};
+  if(appState.subject==='clinical_chemistry')return {name:'Clinical Chemistry',subtitle:'Clinical Chemistry Review',folder:'clinical-chemistry',count:STUDY_REVIEW_CHEMISTRY_CARD_COUNT,version:STUDY_REVIEW_CHEMISTRY_IMAGE_VERSION,first:STUDY_REVIEW_CHEMISTRY_FIRST_CARD,firstPage:56,coverPage:55,coverTitle:'Section 2 · Clinical Chemistry'};
+  return null;
+}
+function studyReviewCard(config){
   const index=studyReviewState.cardIndex;
-  if(index===0)return {pdfPage:244,title:'Section 6 · Immunohematology',label:'Section cover',file:'000-cover.jpg'};
-  const bookCard=STUDY_REVIEW_BLOOD_BANK_FIRST_CARD+index-1;
+  if(index===0)return {pdfPage:config.coverPage,title:config.coverTitle,label:'Section cover',file:'000-cover.jpg'};
+  const bookCard=config.first+index-1;
   return {
-    pdfPage:245+Math.floor((index-1)/2),
-    title:index===1?'Criteria for Whole Blood Donors':bookCard>=535?'Immunohematology review questions':'Immunohematology review card',
+    pdfPage:config.firstPage+Math.floor((index-1)/2),
+    title:config.folder==='blood-bank'?(index===1?'Criteria for Whole Blood Donors':bookCard>=535?'Immunohematology review questions':'Immunohematology review card'):(bookCard>=153?'Clinical Chemistry review questions':'Clinical Chemistry review card'),
     label:`Book card ${bookCard}`,
     file:`${String(index).padStart(3,'0')}-card-${bookCard}.jpg`
   };
 }
 function moveStudyReviewCard(step){
-  const nextIndex=Math.max(0,Math.min(STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1,studyReviewState.cardIndex+step));
+  const config=studyReviewConfig();if(!config)return;
+  const nextIndex=Math.max(0,Math.min(config.count-1,studyReviewState.cardIndex+step));
   if(nextIndex===studyReviewState.cardIndex)return;
   studyReviewState.cardIndex=nextIndex;
   if(appState.view!=='subject'||appState.subjectTab!=='studyReview')return;
-  const card=studyReviewBloodBankCard();
+  const card=studyReviewCard(config);
   const image=document.getElementById('study-review-card-image');
   const title=document.getElementById('study-review-card-title');
   const detail=document.getElementById('study-review-card-detail');
@@ -6731,11 +6741,11 @@ function moveStudyReviewCard(step){
   if(!image||!title||!detail||!count||!previous||!next){renderTab();return;}
   title.textContent=card.title;
   detail.textContent=`${card.label} · PDF page ${card.pdfPage}`;
-  count.textContent=`Page ${nextIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}`;
+  count.textContent=`Page ${nextIndex+1} of ${config.count}`;
   previous.disabled=nextIndex===0;
-  next.disabled=nextIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1;
-  image.alt=`Blood Bank review, ${card.label}`;
-  image.src=`assets/study-review/blood-bank/${card.file}?v=${STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION}`;
+  next.disabled=nextIndex===config.count-1;
+  image.alt=`${config.name} review, ${card.label}`;
+  image.src=`assets/study-review/${config.folder}/${card.file}?v=${config.version}`;
   studyReviewState.error='';
   const message=document.getElementById('study-review-error');
   if(message){message.textContent='';message.classList.add('hidden');}
@@ -6746,19 +6756,21 @@ function studyReviewImageError(){
   if(message){message.textContent=studyReviewState.error;message.classList.remove('hidden');}
 }
 function renderStudyReviewTab(el){
-  const bloodBank=appState.subject==='blood_bank';
-  const card=studyReviewBloodBankCard();
-  el.innerHTML=`<div class="study-review-shell${bloodBank?' study-review-blood-bank':''}">
-    <div class="study-review-head"><div><h2>Study Review</h2><p>${bloodBank?'Blood Bank · Immunohematology Review':'The book reader will be added to this subject after the Blood Bank layout is reviewed.'}</p></div><span class="study-review-badge">${bloodBank?'One card at a time':'Coming next'}</span></div>
+  const config=studyReviewConfig();
+  if(config&&studyReviewState.subject!==appState.subject){studyReviewState.subject=appState.subject;studyReviewState.cardIndex=0;studyReviewState.error='';}
+  const card=config?studyReviewCard(config):null;
+  el.innerHTML=`<div class="study-review-shell${config?' study-review-card-reader':''}">
+    <div class="study-review-head"><div><h2>Study Review</h2><p>${config?`${config.name} · ${config.subtitle}`:'The book reader will be added to this subject after the current sections are reviewed.'}</p></div><span class="study-review-badge">${config?'One card at a time':'Coming next'}</span></div>
     <div class="study-review-book">
-      ${bloodBank?`<div class="study-review-toolbar"><div><strong id="study-review-card-title">${esc(card.title)}</strong><br><span id="study-review-card-detail">${esc(card.label)} · PDF page ${card.pdfPage}</span></div></div>`:''}
-      ${bloodBank?`<div class="study-review-page"><img id="study-review-card-image" src="assets/study-review/blood-bank/${card.file}?v=${STUDY_REVIEW_BLOOD_BANK_IMAGE_VERSION}" alt="Blood Bank review, ${esc(card.label)}" width="2400" height="1698" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button id="study-review-previous" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span id="study-review-card-count">Page ${studyReviewState.cardIndex+1} of ${STUDY_REVIEW_BLOOD_BANK_CARD_COUNT}</span><button id="study-review-next" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===STUDY_REVIEW_BLOOD_BANK_CARD_COUNT-1?'disabled':''}>Next →</button></div>`:
-        '<div class="study-review-empty"><strong>One subject at a time</strong><p>Blood Bank is ready. Other subjects will follow after you review this layout.</p></div>'}
-      ${studyReviewState.error&&bloodBank?`<p id="study-review-error" class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:'<p id="study-review-error" class="study-review-error hidden" role="alert"></p>'}
+      ${config?`<div class="study-review-toolbar"><div><strong id="study-review-card-title">${esc(card.title)}</strong><br><span id="study-review-card-detail">${esc(card.label)} · PDF page ${card.pdfPage}</span></div></div>`:''}
+      ${config?`<div class="study-review-page"><img id="study-review-card-image" src="assets/study-review/${config.folder}/${card.file}?v=${config.version}" alt="${config.name} review, ${esc(card.label)}" width="2400" height="1698" onerror="studyReviewImageError()"></div><div class="study-review-pager"><button id="study-review-previous" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(-1)" ${studyReviewState.cardIndex===0?'disabled':''}>← Previous</button><span id="study-review-card-count">Page ${studyReviewState.cardIndex+1} of ${config.count}</span><button id="study-review-next" class="btn btn-ghost btn-sm" onclick="moveStudyReviewCard(1)" ${studyReviewState.cardIndex===config.count-1?'disabled':''}>Next →</button></div>`:
+        '<div class="study-review-empty"><strong>One subject at a time</strong><p>Blood Bank and Clinical Chemistry are ready. Other subjects will follow.</p></div>'}
+      ${studyReviewState.error&&config?`<p id="study-review-error" class="study-review-error" role="alert">${esc(studyReviewState.error)}</p>`:'<p id="study-review-error" class="study-review-error hidden" role="alert"></p>'}
     </div>
     <p class="study-review-foot">Source: Valerie Dietz Polansky and Nadine M. Lerret, <em>Quick Review Cards for Medical Laboratory Science</em>, 3rd ed., F. A. Davis Company, 2022. <button class="btn btn-ghost btn-xs" onclick="goResources()">View Resources</button></p>
   </div>`;
 }
+
 async function loadCustomStudyTopics(subjectKey,force=false){
   window._customStudyTopics=window._customStudyTopics||{};
   if(!force&&window._customStudyTopics[subjectKey])return window._customStudyTopics[subjectKey];
