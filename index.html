@@ -7352,9 +7352,603 @@ function renderSubjectFlashcards(){
           <span class="subject-flash-face subject-flash-back">
             <span class="subject-flash-label">Answer</span>
             <span class="subject-flash-answer${subjectFlashLengthClass(answerText)}">${escNL(answerText)}</span>
+            <span class="subject-flash-hint">Tap to see the question</span>
+          </span>
+        </div>
+      </div>${renderSubjectFlashCorrection(q)}`}
+      ${showAll?'':`<div class="subject-flash-controls">
+        <button type="button" class="btn btn-ghost" onclick="subjectFlashGo(-1)" ${idx===0?'disabled':''}>← Previous</button>
+        <div class="subject-flash-progress">${idx+1} of ${items.length}</div>
+        <button type="button" class="btn btn-primary" onclick="subjectFlashGo(1)" ${idx===items.length-1?'disabled':''}>Next →</button>
+      </div>
+      <div class="subject-flash-tools"><button type="button" class="btn btn-ghost btn-sm" onclick="subjectFlashShuffle()">↻ Shuffle cards</button></div>`}
+    </div>
+  </section>`;
+}
 
-... 31689 bytes omitted ...
-r(--text3);font-weight:700">#${quizBookOrderNumber(q,i)}</span>
+function refreshSubjectFlashcards(){
+  const current=document.getElementById('subject-flashcards');
+  if(!current)return;
+  const holder=document.createElement('div');
+  holder.innerHTML=renderSubjectFlashcards();
+  const next=holder.firstElementChild;
+  if(next)current.replaceWith(next);
+}
+
+function subjectFlashFlip(){
+  appState.subjectFlashFlipped=!appState.subjectFlashFlipped;
+  document.getElementById('subject-flash-card')?.classList.toggle('is-flipped',appState.subjectFlashFlipped);
+}
+
+function subjectFlashSetMode(mode){
+  appState.subjectFlashMode=mode==='side-by-side'?'side-by-side':'flip';
+  appState.subjectFlashFlipped=false;
+  refreshSubjectFlashcards();
+}
+
+function subjectFlashSetQaView(view){
+  appState.subjectFlashQaView=view==='all'?'all':'one';
+  refreshSubjectFlashcards();
+}
+
+function subjectFlashGo(delta){
+  const last=Math.max(0,(appState.subjectFlashItems||[]).length-1);
+  appState.subjectFlashIdx=Math.max(0,Math.min(last,(appState.subjectFlashIdx||0)+delta));
+  appState.subjectFlashFlipped=false;
+  refreshSubjectFlashcards();
+}
+
+function subjectFlashShuffle(){
+  appState.subjectFlashItems=shuffle(appState.subjectFlashItems||[]);
+  appState.subjectFlashIdx=0;
+  appState.subjectFlashFlipped=false;
+  refreshSubjectFlashcards();
+}
+
+function quizBankKeys(subjectKey){
+  return subjectKey==='para_myco'?['parasitology','mycology']:[subjectKey];
+}
+
+async function readQuestionBank(subject){
+  const rows=[];
+  for(let start=0;;start+=1000){
+    const {data,error}=await sb.from('mlsboc_questions').select('*').eq('subject',subject)
+      .order('created_at').order('id').range(start,start+999);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if(!data||data.length<1000)return rows;
+  }
+}
+
+async function fetchQuizSubjectPool(subjectKey){
+  const results=await Promise.all(quizBankKeys(subjectKey).map(readQuestionBank));return results.flat();
+}
+
+async function fetchQuizSubjectCount(subjectKey){
+  const results=await Promise.all(quizBankKeys(subjectKey).map(key=>sb.from('mlsboc_questions').select('id',{count:'exact',head:true}).eq('subject',key)));
+  return results.reduce((sum,result)=>sum+Number(result.count||0),0);
+}
+
+function monsterMixAvailableTotal(selected=appState.monsterSelected){
+  return (selected||[]).reduce((sum,key)=>sum+Number(appState.monsterCounts?.[key]||0),0);
+}
+
+function updateMonsterMixControls(){
+  const checks=[...document.querySelectorAll('[data-monster-subject]')];
+  const selected=checks.filter(input=>input.checked).map(input=>input.value);
+  appState.monsterSelected=selected;
+  const total=monsterMixAvailableTotal(selected);
+  const all=document.getElementById('monster-q-all');
+  const count=document.getElementById('monster-q-count');
+  if(count){
+    const minimum=Math.max(1,selected.length);
+    count.min=String(minimum);
+    count.max=String(Math.max(1,total));
+    if(all?.checked){
+      if(!count.dataset.previousValue)count.dataset.previousValue=count.value;
+      count.value=String(Math.max(1,total));count.disabled=true;
+    }else{
+      count.disabled=false;
+      const current=Math.max(minimum,Number(count.value)||10);
+      count.value=String(Math.min(current,Math.max(minimum,total)));
+    }
+  }
+  const allCopy=document.getElementById('monster-all-copy');
+  if(allCopy)allCopy.textContent=`Quiz all ${total}`;
+  const summary=document.getElementById('monster-mix-summary');
+  if(summary)summary.textContent=selected.length<2?'Select at least two subjects.':`${selected.length} subjects · ${total} questions available`;
+  const start=document.getElementById('monster-start');
+  if(start){start.disabled=selected.length<2||total<1;start.textContent=all?.checked?`Start All ${total} Questions →`:'Start Monster Mix →';}
+}
+
+function monsterSelectAll(selectAll){
+  document.querySelectorAll('[data-monster-subject]').forEach(input=>{input.checked=!!selectAll;});
+  updateMonsterMixControls();
+}
+
+function toggleMonsterQuizAll(useAll){
+  const count=document.getElementById('monster-q-count');
+  if(count&&useAll)count.dataset.previousValue=count.value;
+  if(count&&!useAll&&count.dataset.previousValue)count.value=count.dataset.previousValue;
+  updateMonsterMixControls();
+}
+
+async function renderMonsterMixView(v){
+  if(appState.quizStarted||appState.quizDone){
+    v.innerHTML='<div id="tab-content"></div>';
+    await renderQuizTab(document.getElementById('tab-content'));
+    requestAnimationFrame(syncQuizShell);
+    return;
+  }
+  v.innerHTML=`<div class="monster-mix-shell"><div class="flex-center gap-12 mb-16 flex-wrap"><button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button><div class="section-title">Monster Mix Quiz</div></div><div class="monster-mix-loading">Loading subject question banks...</div></div>`;
+  if(!appState.monsterCountsLoaded){
+    const entries=await Promise.all(SUBJECTS.filter(subject=>!subject._hidden).map(async subject=>[subject.key,await fetchQuizSubjectCount(subject.key)]));
+    appState.monsterCounts=Object.fromEntries(entries);appState.monsterCountsLoaded=true;
+  }
+  if(appState.view!=='monster_mix'||appState.quizStarted)return;
+  const selectedSet=new Set(appState.monsterSelected||[]);
+  const total=monsterMixAvailableTotal();
+  v.innerHTML=`
+    <div class="monster-mix-shell">
+      <div class="flex-center gap-12 mb-16 flex-wrap"><button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button><div class="section-title">Monster Mix Quiz</div></div>
+      <div class="quiz-start-shell">
+        <section class="quiz-start-card" style="--quiz-accent:#d1a100">
+          <div class="quiz-start-head">
+            <div class="quiz-start-kicker">Mixed subject practice</div>
+            <h2 class="quiz-start-title">Build your Monster Mix</h2>
+          </div>
+          <div class="quiz-start-source">Questions stay in their existing subject banks and are randomly mixed only for this quiz session.</div>
+          <div class="quiz-start-body">
+            <div class="monster-mix-toolbar">
+              <div class="monster-mix-summary" id="monster-mix-summary">${selectedSet.size<2?'Select at least two subjects.':`${selectedSet.size} subjects · ${total} questions available`}</div>
+              <div class="monster-mix-selection-actions"><button class="btn btn-ghost btn-xs" type="button" onclick="monsterSelectAll(true)">Select all</button><button class="btn btn-ghost btn-xs" type="button" onclick="monsterSelectAll(false)">Clear</button></div>
+            </div>
+            <div class="monster-mix-subjects">
+              ${SUBJECTS.filter(subject=>!subject._hidden).map(subject=>`<label class="monster-mix-subject" style="--subject-color:${homeSubjectColor(subject.key)}"><input type="checkbox" data-monster-subject value="${subject.key}" ${selectedSet.has(subject.key)?'checked':''} onchange="updateMonsterMixControls()"><span class="monster-mix-subject-icon">${homeSubjectMark(subject.key,subject.name)}</span><span class="monster-mix-subject-copy"><span class="monster-mix-subject-name">${esc(subject.name)}</span><span class="monster-mix-subject-count">${Number(appState.monsterCounts?.[subject.key]||0)} questions</span></span></label>`).join('')}
+            </div>
+            <div class="divider"></div>
+            <div class="quiz-count-grid">
+              <div class="quiz-count-field"><label for="monster-q-count">Questions in this session</label><input type="number" id="monster-q-count" value="${Math.min(10,Math.max(1,total))}" min="1" max="${Math.max(1,total)}" oninput="updateMonsterMixControls()"></div>
+              <label class="quiz-all-choice"><input type="checkbox" id="monster-q-all" onchange="toggleMonsterQuizAll(this.checked)"><span class="quiz-all-choice-copy"><strong id="monster-all-copy">Quiz all ${total}</strong><small>Use every question from selected subjects</small></span></label>
+            </div>
+            <div class="quiz-start-actions"><button class="btn btn-primary quiz-start-button" id="monster-start" onclick="startMonsterMixQuiz()" ${selectedSet.size<2||total<1?'disabled':''}>Start Monster Mix →</button><span class="quiz-start-footnote">Same quiz layout, scoring, navigation, checking, and results</span></div>
+          </div>
+        </section>
+      </div>
+    </div>`;
+  updateMonsterMixControls();
+}
+
+async function startMonsterMixQuiz(){
+  const selected=[...document.querySelectorAll('[data-monster-subject]:checked')].map(input=>input.value);
+  if(selected.length<2){alert('Select at least two subjects.');return;}
+  const useAll=!!document.getElementById('monster-q-all')?.checked;
+  const requestedCount=Math.max(1,parseInt(document.getElementById('monster-q-count')?.value)||10);
+  const pools=await Promise.all(selected.map(fetchQuizSubjectPool));
+  const emptySubjects=selected.filter((key,index)=>!pools[index].length);
+  if(emptySubjects.length){alert(`No questions found for: ${emptySubjects.map(subjectLabel).join(', ')}.`);return;}
+  const used=new Set(),pool=[];
+  pools.flat().forEach(question=>{const key=quizQuestionKey(question);if(key&&!used.has(key)){used.add(key);pool.push(question);}});
+  if(!pool.length){alert('No questions were found in the selected subjects.');return;}
+  const count=useAll?pool.length:Math.min(Math.max(selected.length,requestedCount),pool.length);
+  let questions;
+  if(useAll){
+    questions=shuffle(pool.slice());
+  }else{
+    const selectedQuestions=[],selectedKeys=new Set();
+    pools.forEach(subjectPool=>{
+      const question=pickQuizQuestions(subjectPool.filter(item=>!selectedKeys.has(quizQuestionKey(item))),1)[0];
+      if(question){selectedQuestions.push(question);selectedKeys.add(quizQuestionKey(question));}
+    });
+    const remaining=pool.filter(question=>!selectedKeys.has(quizQuestionKey(question)));
+    pickQuizQuestions(remaining,Math.max(0,count-selectedQuestions.length)).forEach(question=>selectedQuestions.push(question));
+    questions=shuffle(selectedQuestions);
+  }
+  window._kqOpts={};
+  appState.monsterSelected=selected;appState.subject='monster_mix';appState.subjectTab='quiz';
+  appState.quizPool=pool;appState.quizQ=questions;appState.quizMasteryQ=appState.quizQ.slice();appState.quizRetryRound=0;
+  appState.quizIdx=0;appState.quizAns=[];appState.quizStarted=true;appState.quizDone=false;appState.quizAllSelected=useAll;
+  renderView();
+}
+
+async function renderQuizTab(el){
+  if(appState.quizDone){renderQuizResults(el,false);return;}
+  if(!appState.quizStarted){
+    const subject=appState.subject;
+    const questions=await loadCurrentQuizQuestions();
+    const correctionQueue=isAdmin?await loadNeedsCorrectionQuestions().catch(error=>{console.warn('Correction queue could not load',error);return null;}):[];
+    if(!el.isConnected||appState.subject!==subject||appState.subjectTab!=='quiz'||appState.quizStarted)return;
+    const count=questions.length;
+    const quizCountControls=`
+      <div class="quiz-count-grid">
+        <div class="quiz-count-field">
+          <label for="q-count">Questions in this session</label>
+          <input type="number" id="q-count" value="${Math.min(10,Math.max(count,1))}" min="1" max="${count||50}">
+        </div>
+        <label class="quiz-all-choice">
+          <input type="checkbox" id="q-all" onchange="toggleSubjectQuizAll(this.checked,${count||0})">
+          <span class="quiz-all-choice-copy"><strong>Quiz all ${count||0}</strong><small>Use the complete subject bank</small></span>
+        </label>
+      </div>`;
+    if(!isAdmin){
+      el.innerHTML=`
+        <div class="quiz-start-shell">
+          <section class="quiz-start-card" style="--quiz-accent:${homeSubjectColor(appState.subject)}">
+            <div class="quiz-start-head">
+              <div class="quiz-start-kicker">Subject practice</div>
+              <h2 class="quiz-start-title">Build your ${esc(subjectLabel(appState.subject))} quiz</h2>
+              <p class="quiz-start-summary"><strong>${count||0} questions ready.</strong></p>
+            </div>
+            <div class="quiz-start-source">Question sources and explanations appear after each answer when available.</div>
+            <div class="quiz-start-body">
+              ${quizCountControls}
+              <div class="quiz-start-actions">
+                <button class="btn btn-primary quiz-start-button" onclick="startSubjectQuiz()" ${count?'':'disabled'}>Start Quiz&nbsp; →</button>
+                <span class="quiz-start-footnote">Practice mode · results are not saved</span>
+              </div>
+            </div>
+          </section>
+        </div>
+        `;
+      return;
+    }
+    el.innerHTML=`
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start">
+        <div class="card">
+          <div class="section-title" style="font-size:15px">Subject Quiz</div>
+          <p class="text-muted mt-8" style="font-size:13px">${count||0} questions available. Practice only — results not saved.</p>
+          <div class="quiz-source-note">Review each question's explanation for its source and rationale.</div>
+          <div class="divider"></div>
+          <div class="form-group">
+            ${quizCountControls}
+          </div>
+          <button class="btn btn-primary" onclick="startSubjectQuiz()" ${count?'':'disabled'}>Start Quiz</button>
+        </div>
+        ${isAdmin?adminQuizControls():''}
+      </div>
+      ${isAdmin?renderQuizQuestionBank(questions,correctionQueue):renderHiddenQuestionBankNote()}
+    `;
+    return;
+  }
+  if(!appState.quizQ.length){el.innerHTML='<div class="empty">No questions found for this subject.</div>';return;}
+  const q=appState.quizQ[appState.quizIdx];
+  if(q.needs_correction===undefined&&q.id){
+    const {data}=await sb.from('mlsboc_questions').select('needs_correction').eq('id',q.id).maybeSingle();
+    if(data)q.needs_correction=data.needs_correction;
+    if(!el.isConnected||appState.quizQ[appState.quizIdx]!==q)return;
+  }
+  const answered=appState.quizAns[appState.quizIdx];
+  const replacementUnavailable=appState.quizAllSelected||appState.quizQ.length>=(appState.quizPool||[]).length;
+  const replaceDisabled=!!answered||replacementUnavailable;
+  const replaceTitle=replacementUnavailable?'All available questions are already included in this quiz.':(answered?'Answered questions stay in your results.':`Swap this for another question from this ${appState.view==='monster_mix'?'mix':'subject'}.`);
+  const pct=Math.round((appState.quizIdx+1)/appState.quizQ.length*100);
+  const colors=['#e63946','#2196f3','#f5a623','#3ddc84'];
+  const textColors=['#fff','#fff','#fff','#1a2a1a'];
+  const emojis=['🔴','🔵','🟡','🟢'];
+  const opts=['a','b','c','d'];
+  el.innerHTML=`
+    <div class="bbq-overlay">
+      <div class="bbq-header">
+        <button class="btn btn-ghost btn-sm" onclick="${appState.view==='monster_mix'?'resetMonsterMixQuiz()':"switchTab('quiz')"}">✕ Exit</button>
+        <button class="btn btn-sm quiz-mastered-replace" onclick="replaceCurrentQuizQuestion()" ${replaceDisabled?'disabled':''} title="${replaceTitle}"><span class="replace-wide">Already mastered this question? Click here to replace it.</span><span class="replace-short">Replace</span></button>
+        <div class="progress-bar" style="flex:1;margin:0 8px"><div class="progress-fill" style="width:${pct}%"></div></div>
+        ${quizSessionAccuracyBadge()}
+        <span class="question-num" style="white-space:nowrap">${appState.quizIdx+1} / ${appState.quizQ.length}</span>
+      </div>
+      <div class="bbq-body">
+        <div class="bbq-meta-row">
+          ${quizSourceLabel(q)?`<div class="quiz-source-label">${esc(quizSourceLabel(q))}</div>`:''}
+          <div class="quiz-correction-actions"><button type="button" class="quiz-correction-button${q.needs_correction?' is-flagged':''}" aria-pressed="${!!q.needs_correction}" ${q.needs_correction?'disabled':''} onclick="toggleQuestionNeedsCorrection('${q.id}',true,this)">${q.needs_correction?'✓ Sent for Review':'⚑ Needs Correction'}</button></div>
+        </div>
+        <div class="bbq-question">${renderStructuredQuizQuestion(q)}</div>
+        ${renderQuestionMedia(q)}
+        <div class="bbq-options bbq-options--four">
+          ${opts.map((opt,oi)=>`
+            <button class="bbq-opt${answered?(opt===q.correct_answer?' correct-ans':(opt===answered&&answered!==q.correct_answer?' wrong-ans':'')):''}
+              " style="background:${colors[oi]};color:${textColors[oi]}" onclick="answerQ('${opt}')" ${answered?'disabled':''}>
+              <span class="bbq-opt-letter">${emojis[oi]}</span>
+              <span>${q['option_'+opt]}</span>
+            </button>`).join('')}
+        </div>
+        ${answered?`
+          <div style="text-align:left;font-size:20px;font-weight:800;color:${answered===q.correct_answer?'var(--success)':'var(--danger)'};margin-bottom:12px">${answered===q.correct_answer?'✓ Correct!':'✗ Incorrect — '+q['option_'+q.correct_answer]}</div>
+          <div class="bbq-answer-nav" style="text-align:left;display:flex;gap:12px;justify-content:flex-start;flex-wrap:wrap;margin-bottom:18px">
+            ${appState.quizIdx>0?`<button class="btn btn-ghost" onclick="qPrev()">← Prev</button>`:''}
+            ${appState.quizIdx<appState.quizQ.length-1
+              ?`<button class="btn btn-primary" style="font-size:15px;padding:12px 32px" onclick="qNext()">Next →</button>`
+              :`<button class="btn btn-success" style="font-size:15px;padding:12px 32px" onclick="appState.quizDone=true;renderTab()">See Results</button>`}
+          </div>
+          ${quizBookExplanation(q)?`<div class="explanation" style="text-align:left;max-width:none;margin:0 0 18px;white-space:pre-wrap">${escNL(quizBookExplanation(q))}</div>`:''}`:''}
+      </div>
+    </div>
+  `;
+}
+
+function quizSubjectKeys(){
+  return appState.subject==='para_myco'?['parasitology','mycology']:[appState.subject];
+}
+
+function subjectLabel(key){
+  const subject=SUBJECTS.find(s=>s.key===key);
+  if(subject)return subject.name;
+  if(key==='parasitology')return 'Parasitology';
+  if(key==='mycology')return 'Mycology';
+  return String(key||'').replace(/_/g,' ').replace(/\b\w/g,m=>m.toUpperCase());
+}
+
+function normalizeQuizSubjectKey(raw){
+  const key=String(raw||'').toLowerCase().trim().replace(/[\s-]+/g,'_');
+  const aliases={
+    para:'parasitology',
+    parasites:'parasitology',
+    parasite:'parasitology',
+    parasitology:'parasitology',
+    myco:'mycology',
+    fungi:'mycology',
+    fungus:'mycology',
+    mycology:'mycology'
+  };
+  const normalized=aliases[key]||key;
+  return quizSubjectKeys().includes(normalized)?normalized:null;
+}
+
+function numericQuestionMeta(q,fields,patterns){
+  for(const field of fields){
+    const value=Number(q?.[field]);
+    if(Number.isFinite(value)&&value>0)return value;
+  }
+  const text=String(q?.explanation||q?.source_note||q?.notes||'');
+  for(const pattern of patterns){
+    const match=text.match(pattern);
+    if(match){
+      const value=Number(match[1]);
+      if(Number.isFinite(value)&&value>0)return value;
+    }
+  }
+  return null;
+}
+function quizContinuousNumber(q){
+  return numericQuestionMeta(q,['continuous_question','continuous_q','continuous_number','question_number_global','global_question_number'],[/continuous question\s*(\d+)/i,/continuous q(?:uestion)?\s*#?\s*(\d+)/i]);
+}
+function quizBookQuestionNumber(q){
+  return numericQuestionMeta(q,['book_question','book_question_number','source_question','source_question_number'],[/book question\s*(\d+)/i,/source question\s*(\d+)/i]);
+}
+function quizSourceSection(q){
+  for(const field of ['book_section','source_section','section_number','book_section_number']){
+    const value=String(q?.[field]||'').trim();
+    if(/^\d+(?:\.\d+)?$/.test(value))return value;
+  }
+  const text=String(q?.explanation||q?.source_note||q?.notes||'');
+  const match=text.match(/section\s+(\d+(?:\.\d+)?)/i);
+  return match?match[1]:'';
+}
+function quizSourceLabel(q){
+  const section=quizSourceSection(q);
+  const bookQuestion=quizBookQuestionNumber(q);
+  if(section&&bookQuestion)return `Section ${section} · Book Q${bookQuestion}`;
+  if(section)return `Section ${section}`;
+  return bookQuestion?`Book Q${bookQuestion}`:'';
+}
+function quizExplanationParts(q){
+  const raw=String(q?.explanation||'').trim();
+  if(!raw)return {raw:'',text:'',sourceSuffix:''};
+  const marker='\n\nSource:';
+  const markerIndex=raw.indexOf(marker);
+  const text=(markerIndex>=0?raw.slice(0,markerIndex):raw).trim();
+  const sourceSuffix=markerIndex>=0?raw.slice(markerIndex):'';
+  return {
+    raw,
+    text:/^Refer to\s+.+?\s+for explanation\./i.test(text)?'':text,
+    sourceSuffix
+  };
+}
+function quizBookExplanation(q){
+  return quizExplanationParts(q).text;
+}
+function quizSectionSortValue(q){
+  const explicit=Number(q?.section_sort||q?.section_number||q?.book_section_sort);
+  if(Number.isFinite(explicit))return explicit;
+  const text=String(q?.explanation||q?.source_note||q?.notes||'');
+  const match=text.match(/section\s+(\d+(?:\.\d+)?)/i);
+  return match?Number(match[1]):9999;
+}
+function quizBookOrderNumber(q,i){
+  return quizContinuousNumber(q)||quizBookQuestionNumber(q)||i+1;
+}
+function sortQuestionsForAdmin(questions){
+  return [...questions].sort((a,b)=>{
+    const ca=quizContinuousNumber(a),cb=quizContinuousNumber(b);
+    if(ca!=null||cb!=null)return (ca??999999)-(cb??999999);
+    const sa=quizSectionSortValue(a),sbv=quizSectionSortValue(b);
+    if(sa!==sbv)return sa-sbv;
+    const ba=quizBookQuestionNumber(a),bb=quizBookQuestionNumber(b);
+    if(ba!=null||bb!=null)return (ba??999999)-(bb??999999);
+    return String(a.created_at||'').localeCompare(String(b.created_at||''));
+  });
+}
+function sortNeedsCorrectionQuestions(questions){
+  const groups=new Map();
+  for(const question of questions){
+    const subject=question.subject||question._subject||'';
+    if(!groups.has(subject))groups.set(subject,[]);
+    groups.get(subject).push(question);
+  }
+  return [...groups.keys()]
+    .sort((a,b)=>subjectLabel(a).localeCompare(subjectLabel(b)))
+    .flatMap(subject=>sortQuestionsForAdmin(groups.get(subject)));
+}
+async function loadCurrentQuizQuestions(){
+  const rows=await fetchQuizSubjectPool(appState.subject);
+  return sortQuestionsForAdmin(rows.map(q=>({...q,_subject:q.subject})));
+}
+
+async function loadNeedsCorrectionQuestions(){
+  const rows=[];
+  for(let start=0;;start+=1000){
+    const {data,error}=await sb.from('mlsboc_questions').select('*').eq('needs_correction',true).order('subject').order('created_at').range(start,start+999);
+    if(error)throw error;
+    rows.push(...(data||[]));
+    if(!data||data.length<1000)return rows;
+  }
+}
+
+function captureQuestionBankPosition(button,id){
+  const list=document.querySelector('[data-question-bank-list]');
+  const row=button?.closest('[data-bank-question-id]')||
+    [...document.querySelectorAll('[data-bank-question-id]')].find(item=>item.dataset.bankQuestionId===id&&!item.closest('.needs-correction-queue'));
+  return {
+    subject:appState.subject,
+    scrollX:window.scrollX,
+    scrollY:window.scrollY,
+    listScrollTop:list?.scrollTop||0,
+    queueOpen:!!document.querySelector('.needs-correction-queue')?.open,
+    id,
+    inList:!!row&&!!list?.contains(row),
+    rowTop:row?.getBoundingClientRect().top
+  };
+}
+
+async function renderQuestionBankAtPosition(position){
+  await renderTab();
+  if(!position||appState.subject!==position.subject||appState.subjectTab!=='quiz')return;
+  const queue=document.querySelector('.needs-correction-queue');
+  if(queue)queue.open=position.queueOpen;
+  const list=document.querySelector('[data-question-bank-list]');
+  if(list)list.scrollTop=position.listScrollTop;
+  window.scrollTo(position.scrollX,position.scrollY);
+  requestAnimationFrame(()=>{
+    if(appState.subject!==position.subject||appState.subjectTab!=='quiz')return;
+    const currentList=document.querySelector('[data-question-bank-list]');
+    if(currentList)currentList.scrollTop=position.listScrollTop;
+    window.scrollTo(position.scrollX,position.scrollY);
+    if(position.inList&&position.rowTop!=null&&currentList){
+      const row=[...currentList.querySelectorAll('[data-bank-question-id]')].find(item=>item.dataset.bankQuestionId===position.id);
+      if(row)currentList.scrollTop+=row.getBoundingClientRect().top-position.rowTop;
+    }
+  });
+}
+
+async function markQuestionSourceReviewed(id,button){
+  if(!isAdmin||!id||!sb)return;
+  const position=captureQuestionBankPosition(button,id);
+  if(button)button.disabled=true;
+  const {data,error}=await sb.from('mlsboc_questions').update({source_review:false}).eq('id',id).select('id,source_review').single();
+  if(error||!data){
+    if(button)button.disabled=false;
+    alert('Could not mark this question reviewed. Please try again.');
+    return;
+  }
+  for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool]){
+    for(const question of list||[])if(question.id===id)question.source_review=false;
+  }
+  await renderQuestionBankAtPosition(position);
+}
+
+let questionCorrectionNoteResolve=null;
+function requestQuestionCorrectionNote(){
+  const modal=document.getElementById('question-correction-modal');
+  const note=document.getElementById('question-correction-note');
+  if(!modal||!note||questionCorrectionNoteResolve)return Promise.resolve(null);
+  note.value='';
+  modal.classList.remove('hidden');
+  note.focus();
+  return new Promise(resolve=>{questionCorrectionNoteResolve=resolve;});
+}
+function closeQuestionCorrectionDialog(value=null){
+  document.getElementById('question-correction-modal')?.classList.add('hidden');
+  const resolve=questionCorrectionNoteResolve;
+  questionCorrectionNoteResolve=null;
+  if(resolve)resolve(value);
+}
+function submitQuestionCorrectionNote(event){
+  event.preventDefault();
+  closeQuestionCorrectionDialog(document.getElementById('question-correction-note')?.value.trim()||'');
+}
+async function toggleQuestionNeedsCorrection(id,needsCorrection,button,source='quiz'){
+  if(!id||!sb)return;
+  const position=captureQuestionBankPosition(button,id);
+  let correctionNote='';
+  if(needsCorrection){
+    const entered=await requestQuestionCorrectionNote();
+    if(entered===null){button?.focus();return;}
+    correctionNote=entered||`Flagged during ${source==='exam'?'a practice exam':'a quiz'}; compare the question, choices, answer, and explanation with the source.`;
+  }
+  if(button)button.disabled=true;
+  const {data,error}=await sb.from('mlsboc_questions').update({needs_correction:needsCorrection,correction_notes:needsCorrection?correctionNote:''}).eq('id',id).select('id,subject,needs_correction,correction_notes').single();
+  if(button)button.disabled=false;
+  if(error||!data){alert('Could not update this question. Please try again.');return;}
+  for(const list of [appState.quizQ,appState.quizPool,appState.quizMasteryQ,appState.allQ,appState.allPool,appState.subjectFlashItems]){
+    for(const question of list||[])if(question.id===id){question.needs_correction=data.needs_correction;question.correction_notes=data.correction_notes;}
+  }
+  if(isAdmin&&appState.view==='subject'&&appState.subjectTab==='quiz'&&!appState.quizStarted){await renderQuestionBankAtPosition(position);return;}
+  if(button?.isConnected){
+    button.classList.toggle('is-flagged',data.needs_correction);
+    button.setAttribute('aria-pressed',String(data.needs_correction));
+    button.textContent=data.needs_correction?'✓ Sent for Review':'⚑ Needs Correction';
+    button.disabled=data.needs_correction;
+    if(data.needs_correction)button.removeAttribute('onclick');
+    else button.setAttribute('onclick',`toggleQuestionNeedsCorrection('${id}',true,this)`);
+  }
+}
+
+function renderQuizQuestionBank(questions,correctionQueue=[]){
+  const correctionIds=new Set((correctionQueue||[]).map(question=>question.id));
+  if(correctionQueue)questions.forEach(question=>{question.needs_correction=correctionIds.has(question.id);});
+  return `
+    <div class="card mt-16">
+      <div class="flex-center gap-8 mb-12 flex-wrap">
+        <div>
+          <div class="section-title" style="font-size:15px">Question Bank</div>
+          <p class="text-muted mt-4" style="font-size:12px">Admin review stays in book order. Yellow cards need a source check. Explanations are shown in red. Quizzes and exams still shuffle separately.</p>
+        </div>
+        <span class="tag tag-info ml-auto">${questions.length} total</span>
+      </div>
+      <details class="needs-correction-queue">
+        <summary>Needs Correction · ${correctionQueue?correctionQueue.length:'unavailable'} marked during quizzing</summary>
+        <div class="needs-correction-list">
+          ${correctionQueue===null?'<div class="text-muted text-sm">Could not load correction marks. Reload this page to try again.</div>':correctionQueue.length?sortNeedsCorrectionQuestions(correctionQueue).map(q=>renderCorrectionQueueItem(q)).join(''):'<div class="text-muted text-sm">No questions marked for correction.</div>'}
+        </div>
+      </details>
+      ${questions.length?`
+        <div data-question-bank-list style="display:grid;gap:10px;max-height:560px;overflow:auto;padding-right:4px">
+          ${questions.map((q,i)=>renderQuizQuestionRow(q,i)).join('')}
+        </div>
+      `:'<div class="empty" style="margin:0">No questions yet. Add one above or import a CSV.</div>'}
+    </div>
+  `;
+}
+
+function renderCorrectionQueueItem(q){
+  return `
+    <div class="card-sm" data-bank-question-id="${esc(q.id)}" style="padding:10px 12px">
+      <div class="flex-center gap-8 flex-wrap">
+        <strong>${esc(subjectLabel(q.subject))} · #${quizBookOrderNumber(q,0)}</strong>
+        <button class="btn btn-ghost btn-xs ml-auto" onclick="openQuizQuestionEditor('${q.id}',this)">Edit</button>
+        <button class="btn btn-ghost btn-xs" onclick="toggleQuestionNeedsCorrection('${q.id}',false,this)">Mark corrected</button>
+      </div>
+      <div class="text-muted text-sm mt-4">${esc(cleanQuestionText(q)).slice(0,180)}</div>
+      <div class="text-sm mt-4"><strong>What needs fixing:</strong> ${escNL(q.correction_notes||'No details recorded.')}</div>
+    </div>`;
+}
+
+function renderHiddenQuestionBankNote(){
+  return `
+    <div class="card-sm mt-16" style="font-size:13px;color:var(--text2);line-height:1.6">
+      Practice here, and for the full Q/A resource go to the resource book :D
+    </div>
+  `;
+}
+
+function renderQuizQuestionRow(q,i,showSubject=false){
+  const correct=q.correct_answer||'a';
+  const correctText=q['option_'+correct]||'';
+  const sourceLabel=quizSourceLabel(q);
+  const explanation=quizBookExplanation(q);
+  const hasExplanation=!!explanation;
+  return `
+    <div class="card-sm${q.source_review?' source-review-row':''}${q.needs_correction?' needs-correction-row':''}" data-bank-question-id="${esc(q.id)}" style="border-left:4px solid ${q.source_review?'#c58d00':q.needs_correction?'var(--warn)':'var(--accent)'};padding:12px">
+      <div class="flex-center gap-8 mb-8 flex-wrap">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--text3);font-weight:700">#${quizBookOrderNumber(q,i)}</span>
         ${sourceLabel?`<span class="tag tag-info">${esc(sourceLabel)}</span>`:''}
         ${showSubject||appState.subject==='para_myco'?`<span class="tag tag-info">${esc(subjectLabel(q._subject||q.subject))}</span>`:''}
         ${q.source_review?'<span class="tag tag-warn">Check Against Book</span>':''}
