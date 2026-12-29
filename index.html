@@ -14951,7 +14951,7 @@ function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
   const panels=[entries.slice(0,split),entries.slice(split)];
   if(panels[1][0]?.item)panels[1].unshift({category:panels[1][0].category});
   const panelTop=25,bottom=pageH-11;
-  const rowH=Math.min(7.2,(bottom-panelTop)/Math.max(1,...panels.map(panel=>panel.length)));
+  const rowH=(bottom-panelTop)/Math.max(1,...panels.map(panel=>panel.length));
   doc.setFillColor(255,255,255);doc.rect(0,0,pageW,pageH,'F');
   doc.setFillColor(222,220,199);doc.setDrawColor(0,0,0);doc.setLineWidth(.55);doc.rect(margin,9,totalW,8,'FD');
   doc.setTextColor(0,0,0);doc.setFont('times','bold');doc.setFontSize(10.5);
@@ -15019,13 +15019,13 @@ function generateFormulasPDF(){
   try{
     const {jsPDF}=window.jspdf;
     const firstOrientation=(inclCalc||blankCalc)?'landscape':'portrait';
-    const doc=new jsPDF({unit:'mm',format:'a4',orientation:firstOrientation});
+    const doc=new jsPDF({unit:'mm',format:firstOrientation==='portrait'?'letter':'a4',orientation:firstOrientation});
     const margin=6.5;
     let pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight();
     const refreshPage=()=>{pageW=doc.internal.pageSize.getWidth();pageH=doc.internal.pageSize.getHeight();};
 
     let hasOutput=false;
-    const nextSection=orientation=>{if(hasOutput)doc.addPage('a4',orientation);refreshPage();hasOutput=true;};
+    const nextSection=orientation=>{if(hasOutput)doc.addPage(orientation==='portrait'?'letter':'a4',orientation);refreshPage();hasOutput=true;};
     if(inclCalc&&calcData.length){nextSection('landscape');drawCalcOnePage(doc,calcData,pageW,pageH,margin);}
     if(blankCalc&&calcData.length){nextSection('landscape');drawBlankCalcPracticePage(doc,calcData,pageW,pageH,margin);}
     if(inclRR&&rrData.length){nextSection('portrait');drawRROnePage(doc,rrData,pageW,pageH,margin,false);}
