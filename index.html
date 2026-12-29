@@ -2108,6 +2108,10 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 html,body,#app,#main-app{max-width:100%;overflow-x:clip}
 .formula-view-shell,.study-template-sheet,.calc-template-cell,.rr-template-sheet{max-width:100%}
 .study-template-sheet.rr-template-sheet{max-width:520px}
+.rr-template-sheet .rr-print-columns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rr-template-sheet .rr-print-panel{min-width:0}
+.study-template-sheet.rr-template-sheet{max-width:1100px}
+@media(max-width:700px){.rr-template-sheet .rr-print-columns{grid-template-columns:1fr}}
 .calc-category-grid,.calc-table-wrap,.rr-table-wrap,.quiz-question-table-scroll,.quiz-table-editor-scroll,.notebook-table-scroll,.ascp-guideline-viewer,[style*="overflow-x:auto"]{overflow-x:visible!important;max-width:100%}
 .subject-tabs,.tabs{flex-wrap:wrap!important;overflow-x:visible!important}
 .subject-tabs .tab,.tabs .tab{flex:0 1 auto!important;white-space:normal!important}
@@ -14594,16 +14598,16 @@ function renderCalcCard(f,index=0){
 }
 
 function renderRRTab(cats,all){
+  const entries=[];
+  Object.entries(cats).forEach(([cat,items])=>{entries.push({category:cat});items.forEach(item=>entries.push({item,category:cat}))});
+  let split=Math.ceil(entries.length/2);
+  if(entries[split-1]?.category&&!entries[split-1]?.item)split--;
+  const panels=[entries.slice(0,split),entries.slice(split)];
+  if(panels[1][0]?.item)panels[1].unshift({category:panels[1][0].category});
+  const header='<div class="rr-template-row rr-template-columns"><span>Analyte</span><span>Conventional units</span><span>SI units</span></div>';
   return `<section class="study-template-sheet rr-template-sheet">
     <div class="study-template-title">ASCP BOC reference ranges · June 9, 2026</div>
-    <div class="rr-template-row rr-template-columns"><span>Analyte</span><span>Conventional units</span><span>SI units</span></div>
-    <div class="rr-template-body">${Object.entries(cats).map(([cat,items])=>`
-      <section class="rr-template-block">
-        <div class="rr-template-category">${esc(cat)}</div>
-        <div class="rr-template-items">
-          ${items.map(f=>`<div class="rr-template-row"><div class="rr-template-analyte">${esc(f.name)}</div>${rrValuesMatch(f)?`<div class="rr-template-value rr-template-value-shared" aria-label="Conventional and SI units: ${esc(rrConventionalText(f))}">${esc(rrConventionalText(f))}</div>`:`<div class="rr-template-value">${esc(rrConventionalText(f))}</div><div class="rr-template-value">${esc(rrSiText(f))}</div>`}</div>`).join('')}
-        </div>
-      </section>`).join('')}</div>
+    <div class="rr-template-body rr-print-columns">${panels.map(panel=>`<div class="rr-print-panel">${header}<div class="rr-template-items">${panel.map(entry=>entry.item?(()=>{const f=entry.item;return `<div class="rr-template-row"><div class="rr-template-analyte">${esc(f.name)}</div>${rrValuesMatch(f)?`<div class="rr-template-value rr-template-value-shared" aria-label="Conventional and SI units: ${esc(rrConventionalText(f))}">${esc(rrConventionalText(f))}</div>`:`<div class="rr-template-value">${esc(rrConventionalText(f))}</div><div class="rr-template-value">${esc(rrSiText(f))}</div>`}</div>`})():`<div class="rr-template-category">${esc(entry.category)}</div>`).join('')}</div></div>`).join('')}</div>
   </section>`;
 }
 
