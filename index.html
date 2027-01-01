@@ -502,7 +502,6 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
 .rr-template-analyte{font-weight:750}
 .rr-template-value{border-left:1.5px solid #111;font-weight:500}
 .rr-template-value .rr-unit{margin-left:5px;color:#111;font-family:var(--serif);font-size:13px;font-weight:500}
-.rr-template-row{grid-template-columns:minmax(0,40%) minmax(0,30%) minmax(0,30%)}
 .rr-template-row>div,.rr-template-row>span{min-width:0;overflow-wrap:anywhere}
 .rr-template-columns{font:800 15px/1.25 var(--sans);color:#1e1e19;background:#eeeada;border-bottom:2px solid #111}
 .rr-template-columns span{display:flex;min-height:43px;align-items:center;justify-content:center;padding:7px 10px;text-align:center}
@@ -511,7 +510,6 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
 .rr-template-value{font-variant-numeric:tabular-nums}
 .rr-template-analyte{justify-content:center;background:#e9e4d2;text-align:center;font-size:15px;font-weight:800}
 .rr-template-value{background:#fff}
-.rr-template-value-shared{grid-column:2/4;justify-content:center;text-align:center}
 .rr-template-sheet .rr-template-row:not(.rr-template-columns){min-height:39px}
 .rr-template-sheet .rr-template-analyte,.rr-template-sheet .rr-template-value{padding:7px 8px;font-size:15px;line-height:1.15}
 .rr-template-sheet .rr-template-category{min-height:0;padding:4px 10px}
@@ -543,7 +541,7 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
   .calc-example-cell{min-height:72px;padding:10px 9px}
   .calc-example-media{grid-template-columns:1fr}
   .rr-template-category{padding:7px 8px;font-size:17px}
-  .rr-template-row{grid-template-columns:minmax(0,40%) minmax(0,30%) minmax(0,30%);min-height:38px}
+  .rr-template-row{min-height:38px}
   .rr-template-analyte,.rr-template-value{padding:6px;font-size:12px}
   .rr-template-value .rr-unit{display:inline;margin-left:3px;font-size:10px}
 }
@@ -2102,16 +2100,19 @@ body:not(.light-mode) .subject-notebook{--paper:#202b3b;--ink:#eaf0fa;--rule:#b6
 @media(max-width:620px){.study-review-book{padding:10px}.study-review-head h2{font-size:21px}.study-review-empty{padding:26px 14px}}
 
 .subject-notebook,.subject-notebook h1,.subject-notebook h2,.subject-notebook h3{color:var(--text)}
-@media(max-width:700px){.rr-template-block{display:block}.rr-template-category{border-right:0;border-bottom:2px solid #111;padding:9px 10px}.rr-template-row{grid-template-columns:minmax(0,40%) minmax(0,30%) minmax(0,30%)}.rr-template-analyte,.rr-template-value{font-size:11px;padding:6px 5px;line-height:1.3}.rr-template-columns span{font-size:12px;padding:6px 4px;line-height:1.2}}
+@media(max-width:700px){.rr-template-block{display:block}.rr-template-category{border-right:0;border-bottom:2px solid #111;padding:9px 10px}.rr-template-analyte,.rr-template-value{font-size:11px;padding:6px 5px;line-height:1.3}.rr-template-columns span{font-size:12px;padding:6px 4px;line-height:1.2}}
 
 /* Keep every MLS table and equation inside the available screen and print width. */
 html,body,#app,#main-app{max-width:100%;overflow-x:clip}
 .formula-view-shell,.study-template-sheet,.calc-template-cell,.rr-template-sheet{max-width:100%}
-.study-template-sheet.rr-template-sheet{max-width:520px}
-.rr-template-sheet .rr-print-columns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rr-template-sheet .rr-print-columns{display:grid;grid-template-columns:1fr 1fr}
 .rr-template-sheet .rr-print-panel{min-width:0}
+.rr-template-sheet .rr-print-panel+.rr-print-panel{border-left:2px solid #111}
 .study-template-sheet.rr-template-sheet{max-width:1100px}
-@media(max-width:700px){.rr-template-sheet .rr-print-columns{grid-template-columns:1fr}}
+@media(max-width:700px){
+  .rr-template-sheet .rr-print-columns{grid-template-columns:1fr}
+  .rr-template-sheet .rr-print-panel+.rr-print-panel{border-left:0;border-top:2px solid #111}
+}
 .calc-category-grid,.calc-table-wrap,.rr-table-wrap,.quiz-question-table-scroll,.quiz-table-editor-scroll,.notebook-table-scroll,.ascp-guideline-viewer,[style*="overflow-x:auto"]{overflow-x:visible!important;max-width:100%}
 .subject-tabs,.tabs{flex-wrap:wrap!important;overflow-x:visible!important}
 .subject-tabs .tab,.tabs .tab{flex:0 1 auto!important;white-space:normal!important}
@@ -13865,7 +13866,7 @@ async function renderFormulasView(v){
       <button class="tab ${activeTab==='rr'?'active':''}" onclick="appState._fmTab='rr';renderView()">Reference Ranges (${rrData.length})</button>
       <button class="tab ${activeTab==='examples'?'active':''}" onclick="appState._fmTab='examples';renderView()">Calculation Examples</button>
     </div>
-    ${activeTab==='calc'?renderCalcTab(calcCats,calcData):activeTab==='examples'?renderCalcExamplesTab(calcData,exampleMap):renderRRTab(rrCats,rrData)}
+    ${activeTab==='calc'?renderCalcTab(calcCats,calcData):activeTab==='examples'?renderCalcExamplesTab(calcData,exampleMap):renderRRTab(rrCats)}
   </div>`;
 }
 
@@ -14597,17 +14598,24 @@ function renderCalcCard(f,index=0){
     </article>`;
 }
 
-function renderRRTab(cats,all){
+function renderRRTab(cats){
   const entries=[];
   Object.entries(cats).forEach(([cat,items])=>{entries.push({category:cat});items.forEach(item=>entries.push({item,category:cat}))});
   let split=Math.ceil(entries.length/2);
   if(entries[split-1]?.category&&!entries[split-1]?.item)split--;
   const panels=[entries.slice(0,split),entries.slice(split)];
   if(panels[1][0]?.item)panels[1].unshift({category:panels[1][0].category});
-  const header='<div class="rr-template-row rr-template-columns"><span>Analyte</span><span>Conventional units</span><span>SI units</span></div>';
+  const header='<div class="rr-template-row rr-template-columns"><span>Analyte</span><span>Conventional units</span></div>';
   return `<section class="study-template-sheet rr-template-sheet">
     <div class="study-template-title">ASCP BOC reference ranges · June 9, 2026</div>
-    <div class="rr-template-body rr-print-columns">${panels.map(panel=>`<div class="rr-print-panel">${header}<div class="rr-template-items">${panel.map(entry=>entry.item?(()=>{const f=entry.item;return `<div class="rr-template-row"><div class="rr-template-analyte">${esc(f.name)}</div>${rrValuesMatch(f)?`<div class="rr-template-value rr-template-value-shared" aria-label="Conventional and SI units: ${esc(rrConventionalText(f))}">${esc(rrConventionalText(f))}</div>`:`<div class="rr-template-value">${esc(rrConventionalText(f))}</div><div class="rr-template-value">${esc(rrSiText(f))}</div>`}</div>`})():`<div class="rr-template-category">${esc(entry.category)}</div>`).join('')}</div></div>`).join('')}</div>
+    <div class="rr-template-body rr-print-columns">${panels.map(panel=>`
+      <div class="rr-print-panel">${header}<div class="rr-template-items">${panel.map(({item,category})=>{
+        if(!item)return `<div class="rr-template-category">${esc(category)}</div>`;
+        return `<div class="rr-template-row">
+          <div class="rr-template-analyte">${esc(item.name)}</div>
+          <div class="rr-template-value">${esc(rrConventionalText(item))}</div>
+        </div>`;
+      }).join('')}</div></div>`).join('')}</div>
   </section>`;
 }
 
@@ -14729,7 +14737,7 @@ async function openFormulasExport(){
     <div style="font-size:12px;color:var(--text2);margin:-6px 0 14px">Choose filled study sheets, blank practice sheets, or both sections in one PDF.</div>
     <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
       <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
-        <input type="checkbox" id="exp-calc" ${calcData.length?'checked':''} ${!calcData.length?'disabled':''} style="width:16px;height:16px">
+        <input type="checkbox" id="exp-calc" ${calcData.length&&appState._fmTab!=='rr'?'checked':''} ${!calcData.length?'disabled':''} style="width:16px;height:16px">
         <span>Calculations (${calcData.length} items)</span>
       </label>
       <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;color:var(--text2);padding-left:26px">
@@ -14742,7 +14750,7 @@ async function openFormulasExport(){
       </label>
       <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;color:var(--text2);padding-left:26px">
         <input type="checkbox" id="exp-rr-blank" ${!rrData.length?'disabled':''} style="width:15px;height:15px">
-        <span>Blank reference-range practice sheet (analytes only)</span>
+        <span>Blank reference-range practice sheet</span>
       </label>
     </div>
     <div class="flex gap-8">
@@ -14930,19 +14938,13 @@ function drawBlankCalcPracticePage(doc,calcData,pageW,pageH,margin){drawCalcTemp
 function rrConventionalText(f){
   return (f.conventional_value||'--')+(f.conventional_unit?' '+f.conventional_unit:'');
 }
-function rrSiText(f){
-  return (f.si_value||'--')+(f.si_unit?' '+f.si_unit:'');
-}
-function rrValuesMatch(f){
-  return rrConventionalText(f).trim().replace(/\s+/g,' ')===rrSiText(f).trim().replace(/\s+/g,' ');
-}
 
 function rrPdfText(value){
   return String(value||'').replace(/[–—]/g,'-').replace(/µ/g,'u').replace(/×/g,'x').replace(/≤/g,'<=').replace(/⁻/g,'-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]).replace(/[₀₁₂₃₄₅₆₇₈₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
 }
 function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
-  const totalW=pageW-margin*2,gutter=3,panelW=(totalW-gutter)/2;
-  const widths=[panelW*.39,panelW*.305,panelW*.305];
+  const totalW=pageW-margin*2,panelW=totalW/2;
+  const widths=[panelW*.44,panelW*.56];
   const entries=[];
   let previousCategory='';
   (rrData||[]).forEach(f=>{
@@ -14961,26 +14963,25 @@ function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
   doc.setTextColor(0,0,0);doc.setFont('times','bold');doc.setFontSize(10.5);
   doc.text(blank?'ASCP BOC Reference Ranges - Blank Practice':'ASCP BOC Reference Ranges - June 9, 2026',pageW/2,14.4,{align:'center'});
   panels.forEach((panel,panelIndex)=>{
-    const left=margin+panelIndex*(panelW+gutter);
+    const left=margin+panelIndex*panelW;
     let x=left;
-    ['Analyte','Conventional units','SI units'].forEach((heading,i)=>{
-      doc.setFillColor(238,234,218);doc.setDrawColor(0,0,0);doc.rect(x,18,widths[i],7,'FD');
+    ['Analyte','Conventional units'].forEach((heading,i)=>{
+      doc.setFillColor(238,234,218);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.rect(x,18,widths[i],7,'FD');
       doc.setFont('helvetica','bold');doc.setTextColor(35,35,27);fitPdfText(doc,heading,widths[i]-2,7.6,6);
       doc.text(heading,x+widths[i]/2,22.6,{align:'center'});x+=widths[i];
     });
     let y=panelTop;
-    panel.forEach((entry,index)=>{
+    panel.forEach(entry=>{
       if(entry.item){
-        const shared=rrValuesMatch(entry.item);
-        const cells=shared?[entry.item.name,blank?'':rrConventionalText(entry.item)]:[entry.item.name,blank?'':rrConventionalText(entry.item),blank?'':rrSiText(entry.item)];
-        const cellWidths=shared?[widths[0],widths[1]+widths[2]]:widths;
+        const cells=[entry.item.name,blank?'':rrConventionalText(entry.item)];
         let cellX=left;
         cells.forEach((cell,i)=>{
-          const cellW=cellWidths[i];
+          const cellW=widths[i];
           const value=rrPdfText(cell);
           if(i===0)doc.setFillColor(233,228,210);
           else doc.setFillColor(255,255,255);
-          doc.setDrawColor(65,65,55);doc.setLineWidth(.22);doc.rect(cellX,y,cellW,rowH,'FD');
+          doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.rect(cellX,y,cellW,rowH,'FD');
+          if(!value){cellX+=cellW;return;}
           doc.setFont('helvetica',i===0?'bold':'normal');doc.setTextColor(20,20,20);
           doc.setFontSize(6.6);
           const lines=doc.splitTextToSize(value,cellW-3);
@@ -15002,6 +15003,8 @@ function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
       y+=rowH;
     });
   });
+  doc.setDrawColor(0,0,0);doc.setLineWidth(.55);
+  doc.line(margin+panelW,18,margin+panelW,bottom);
   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(60,60,60);
   doc.text('Exam preparation only. Source: ASCP BOC MLS/MLS(ASCPi) Content Guideline, revised June 9, 2026, pp. 14-17.',margin,pageH-5);
 }
