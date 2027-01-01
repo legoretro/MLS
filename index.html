@@ -496,14 +496,14 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
 .rr-template-block:last-child{border-bottom:0}
 .rr-template-category{display:flex;align-items:center;justify-content:center;min-height:35px;padding:5px 10px;border-bottom:2px solid #111;background:#dedcc7;color:#111;font-family:var(--serif);font-size:19px;font-weight:800;line-height:1.15;text-align:center;overflow-wrap:anywhere}
 .rr-template-items{min-width:0}
-.rr-template-row{display:grid;grid-template-columns:minmax(0,44%) minmax(0,56%);min-height:39px;border-bottom:1.5px solid #111;color:#111;font-family:var(--serif)}
+.rr-template-row{display:grid;grid-template-columns:minmax(0,55%) minmax(0,45%);min-height:39px;border-bottom:1.5px solid #111;color:#111;font-family:var(--serif)}
 .rr-template-row:last-child{border-bottom:0}
 .rr-template-analyte,.rr-template-value{display:flex;min-width:0;align-items:center;padding:7px 10px;font-size:15px;line-height:1.15;overflow-wrap:anywhere}
 .rr-template-analyte{font-weight:750}
 .rr-template-value{border-left:1.5px solid #111;font-weight:500}
 .rr-template-value .rr-unit{margin-left:5px;color:#111;font-family:var(--serif);font-size:13px;font-weight:500}
 .rr-template-row>div,.rr-template-row>span{min-width:0;overflow-wrap:anywhere}
-.rr-template-columns{font:800 15px/1.25 var(--sans);color:#1e1e19;background:#eeeada;border-bottom:2px solid #111}
+.rr-template-columns{font:800 17px/1.25 var(--sans);color:#1e1e19;background:#eeeada;border-bottom:2px solid #111}
 .rr-template-columns span{display:flex;min-height:43px;align-items:center;justify-content:center;padding:7px 10px;text-align:center}
 .rr-template-columns span+span{border-left:1.5px solid #111}
 .rr-template-analyte,.rr-template-value,.rr-template-category{font-family:var(--sans)}
@@ -511,7 +511,7 @@ body.light-mode .calc-example-rich-editor .calc-example-ink-red{color:#b91f30}bo
 .rr-template-analyte{justify-content:center;background:#e9e4d2;text-align:center;font-size:15px;font-weight:800}
 .rr-template-value{background:#fff}
 .rr-template-sheet .rr-template-row:not(.rr-template-columns){min-height:39px}
-.rr-template-sheet .rr-template-analyte,.rr-template-sheet .rr-template-value{padding:7px 8px;font-size:15px;line-height:1.15}
+.rr-template-sheet .rr-template-analyte,.rr-template-sheet .rr-template-value{padding:7px 8px;font-size:17px;line-height:1.15}
 .rr-template-sheet .rr-template-category{min-height:0;padding:4px 10px}
 .rr-template-columns span:first-child{text-align:center}
 @media(max-width:1100px){.formula-sheet{column-count:1}}
@@ -2107,11 +2107,15 @@ html,body,#app,#main-app{max-width:100%;overflow-x:clip}
 .formula-view-shell,.study-template-sheet,.calc-template-cell,.rr-template-sheet{max-width:100%}
 .rr-template-sheet .rr-print-columns{display:grid;grid-template-columns:1fr 1fr}
 .rr-template-sheet .rr-print-panel{min-width:0}
-.rr-template-sheet .rr-print-panel+.rr-print-panel{border-left:2px solid #111}
+.rr-template-sheet .rr-print-panel-right{border-left:2px solid #111}
+.rr-print-panel-right .rr-template-columns{background:#dce8ee}
+.rr-print-panel-right .rr-template-category{background:#b7ceda}
+.rr-print-panel-right .rr-template-analyte{background:#cddfe8}
 .study-template-sheet.rr-template-sheet{max-width:1100px}
 @media(max-width:700px){
   .rr-template-sheet .rr-print-columns{grid-template-columns:1fr}
-  .rr-template-sheet .rr-print-panel+.rr-print-panel{border-left:0;border-top:2px solid #111}
+  .rr-template-sheet .rr-print-panel-right{border-left:0;border-top:2px solid #111}
+  .rr-template-sheet .rr-template-analyte,.rr-template-sheet .rr-template-value{font-size:14px}
 }
 .calc-category-grid,.calc-table-wrap,.rr-table-wrap,.quiz-question-table-scroll,.quiz-table-editor-scroll,.notebook-table-scroll,.ascp-guideline-viewer,[style*="overflow-x:auto"]{overflow-x:visible!important;max-width:100%}
 .subject-tabs,.tabs{flex-wrap:wrap!important;overflow-x:visible!important}
@@ -14608,8 +14612,8 @@ function renderRRTab(cats){
   const header='<div class="rr-template-row rr-template-columns"><span>Analyte</span><span>Conventional units</span></div>';
   return `<section class="study-template-sheet rr-template-sheet">
     <div class="study-template-title">ASCP BOC reference ranges · June 9, 2026</div>
-    <div class="rr-template-body rr-print-columns">${panels.map(panel=>`
-      <div class="rr-print-panel">${header}<div class="rr-template-items">${panel.map(({item,category})=>{
+    <div class="rr-template-body rr-print-columns">${panels.map((panel,index)=>`
+      <div class="rr-print-panel ${index===1?'rr-print-panel-right':''}">${header}<div class="rr-template-items">${panel.map(({item,category})=>{
         if(!item)return `<div class="rr-template-category">${esc(category)}</div>`;
         return `<div class="rr-template-row">
           <div class="rr-template-analyte">${esc(item.name)}</div>
@@ -14940,11 +14944,13 @@ function rrConventionalText(f){
 }
 
 function rrPdfText(value){
-  return String(value||'').replace(/[–—]/g,'-').replace(/µ/g,'u').replace(/×/g,'x').replace(/≤/g,'<=').replace(/⁻/g,'-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,c=>'0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]).replace(/[₀₁₂₃₄₅₆₇₈₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
+  return String(value||'').replace(/[–—]/g,'-').replace(/×/g,'x').replace(/≤/g,'<=').replace(/⁻/g,'-')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,digits=>'^'+Array.from(digits,c=>'0123456789'['⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)]).join(''))
+    .replace(/[₀₁₂₃₄₅₆₇₈₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]);
 }
 function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
   const totalW=pageW-margin*2,panelW=totalW/2;
-  const widths=[panelW*.44,panelW*.56];
+  const widths=[panelW*.55,panelW*.45];
   const entries=[];
   let previousCategory='';
   (rrData||[]).forEach(f=>{
@@ -14956,55 +14962,50 @@ function drawRROnePage(doc,rrData,pageW,pageH,margin,blank=false){
   if(entries[split-1]?.category&&!entries[split-1]?.item)split--;
   const panels=[entries.slice(0,split),entries.slice(split)];
   if(panels[1][0]?.item)panels[1].unshift({category:panels[1][0].category});
-  const panelTop=25,bottom=pageH-11;
+  const headerTop=17.5,headerH=7.5,panelTop=headerTop+headerH,bottom=pageH-10;
   const rowH=(bottom-panelTop)/Math.max(1,...panels.map(panel=>panel.length));
   doc.setFillColor(255,255,255);doc.rect(0,0,pageW,pageH,'F');
-  doc.setFillColor(222,220,199);doc.setDrawColor(0,0,0);doc.setLineWidth(.55);doc.rect(margin,9,totalW,8,'FD');
-  doc.setTextColor(0,0,0);doc.setFont('times','bold');doc.setFontSize(10.5);
-  doc.text(blank?'ASCP BOC Reference Ranges - Blank Practice':'ASCP BOC Reference Ranges - June 9, 2026',pageW/2,14.4,{align:'center'});
+  doc.setFillColor(222,220,199);doc.setDrawColor(0,0,0);doc.setLineWidth(.55);doc.rect(margin,7,totalW,9.5,'FD');
+  doc.setTextColor(0,0,0);doc.setFont('times','bold');doc.setFontSize(17);
+  doc.text(blank?'ASCP BOC Reference Ranges - Blank Practice':'ASCP BOC Reference Ranges - June 9, 2026',pageW/2,11.75,{align:'center',baseline:'middle'});
   panels.forEach((panel,panelIndex)=>{
     const left=margin+panelIndex*panelW;
-    let x=left;
+    const palette=panelIndex===0
+      ?{head:[238,234,218],category:[222,220,199],analyte:[233,228,210]}
+      :{head:[220,232,238],category:[183,206,218],analyte:[205,223,232]};
     ['Analyte','Conventional units'].forEach((heading,i)=>{
-      doc.setFillColor(238,234,218);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.rect(x,18,widths[i],7,'FD');
-      doc.setFont('helvetica','bold');doc.setTextColor(35,35,27);fitPdfText(doc,heading,widths[i]-2,7.6,6);
-      doc.text(heading,x+widths[i]/2,22.6,{align:'center'});x+=widths[i];
+      const x=left+(i===0?0:widths[0]);
+      doc.setFillColor(...palette.head);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.rect(x,headerTop,widths[i],headerH,'FD');
+      doc.setFont('helvetica','bold');doc.setTextColor(20,20,20);fitPdfText(doc,heading,widths[i]-3,13.5,8);
+      doc.text(heading,x+widths[i]/2,headerTop+headerH/2,{align:'center',baseline:'middle'});
     });
     let y=panelTop;
     panel.forEach(entry=>{
       if(entry.item){
         const cells=[entry.item.name,blank?'':rrConventionalText(entry.item)];
-        let cellX=left;
         cells.forEach((cell,i)=>{
+          const cellX=left+(i===0?0:widths[0]);
           const cellW=widths[i];
-          const value=rrPdfText(cell);
-          if(i===0)doc.setFillColor(233,228,210);
+          if(i===0)doc.setFillColor(...palette.analyte);
           else doc.setFillColor(255,255,255);
           doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.rect(cellX,y,cellW,rowH,'FD');
-          if(!value){cellX+=cellW;return;}
+          if(!cell)return;
           doc.setFont('helvetica',i===0?'bold':'normal');doc.setTextColor(20,20,20);
-          doc.setFontSize(6.6);
-          const lines=doc.splitTextToSize(value,cellW-3);
-          if(lines.length===2){
-            doc.setFontSize(5.7);
-            lines.forEach((line,lineIndex)=>doc.text(line,cellX+cellW/2,y+rowH/2+(lineIndex?1.9:-.25),{align:'center'}));
-          }else{
-            fitPdfText(doc,value,cellW-2,6.6,3.2);
-            doc.text(value,cellX+cellW/2,y+rowH/2+1,{align:'center'});
-          }
-          cellX+=cellW;
+          const value=rrPdfText(cell);
+          fitPdfText(doc,value,cellW-3,14.5,6);
+          doc.text(value,cellX+cellW/2,y+rowH/2,{align:'center',baseline:'middle'});
         });
       }else{
         const name=rrPdfText(entry.category);
-        doc.setFillColor(222,220,199);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.rect(left,y,panelW,rowH,'FD');
-        doc.setTextColor(0,0,0);doc.setFont('times','bold');fitPdfText(doc,name,panelW-4,8,5.5);
-        doc.text(name,left+panelW/2,y+rowH/2+1.1,{align:'center'});
+        doc.setFillColor(...palette.category);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.rect(left,y,panelW,rowH,'FD');
+        doc.setTextColor(0,0,0);doc.setFont('times','bold');fitPdfText(doc,name,panelW-4,14,8);
+        doc.text(name,left+panelW/2,y+rowH/2,{align:'center',baseline:'middle'});
       }
       y+=rowH;
     });
   });
   doc.setDrawColor(0,0,0);doc.setLineWidth(.55);
-  doc.line(margin+panelW,18,margin+panelW,bottom);
+  doc.line(margin+panelW,headerTop,margin+panelW,bottom);
   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(60,60,60);
   doc.text('Exam preparation only. Source: ASCP BOC MLS/MLS(ASCPi) Content Guideline, revised June 9, 2026, pp. 14-17.',margin,pageH-5);
 }
