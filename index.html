@@ -14300,24 +14300,29 @@ function serializeCalculationExampleEditor(id){
   return html?CALC_EXAMPLE_RICH_PREFIX+html:'';
 }
 
-function calculationExampleSectionsHtml(row){
+function calculationExampleSectionsHtml(row,forPrint=false){
   const sections=calcExampleSections(row);
   const labels={given:'Given',work:'Work / Steps',result:'Answer',notes:'Notes'};
-  const content=Object.entries(labels).filter(([key])=>sections[key].trim()).map(([key,label])=>`<section class="calc-example-section is-${key}"><div class="calc-example-section-label">${label}</div><div class="calc-example-copy">${renderCalculationExampleText(sections[key])}</div></section>`).join('');
+  const content=Object.entries(labels).filter(([key])=>sections[key].trim()).map(([key,label])=>{
+    let body=renderCalculationExampleText(sections[key]);
+    if(forPrint&&key==='given')body=body.replace(/(?:<br>)+/g,'<wbr> · ');
+    if(forPrint&&key==='work')body=body.replace(/(?:<br>){2,}/g,'<br>');
+    return `<section class="calc-example-section is-${key}"><div class="calc-example-section-label">${label}</div><div class="calc-example-copy">${body}</div></section>`;
+  }).join('');
   return content?`<div class="calc-example-sections">${content}</div>`:'';
 }
 
 function calculationExamplesPrintHtml(formulas,exampleMap){
-  const groups=calcFormulaGroups(formulas,exampleMap);
+  const groups=calcFormulaGroups(formulas,exampleMap).filter(group=>!group.withoutExample);
   const content=groups.map(group=>`
     <section class="example-group">
       <h2>${esc(group.name)}</h2>
-      ${group.withoutExample?`<ul class="missing-examples">${group.items.map(formula=>`<li>${esc(calcDisplayName(formula))}</li>`).join('')}</ul>`:group.items.map(formula=>{
+      ${group.items.map(formula=>{
         const row=exampleMap[calcExampleKey(formula)];
         const images=calcExampleImages(row);
         return `<article>
           <h3>${esc(calcDisplayName(formula))}</h3>
-          ${calculationExampleSectionsHtml(row)}
+          ${calculationExampleSectionsHtml(row,true)}
           ${images.map(url=>`<img src="${esc(url)}" alt="">`).join('')}
         </article>`;
       }).join('')}
@@ -14325,23 +14330,23 @@ function calculationExamplesPrintHtml(formulas,exampleMap){
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Calculation Examples</title>
     <style>
-      @page{size:letter portrait;margin:12mm}
+      @page{size:letter portrait;margin:9mm}
       *{box-sizing:border-box}
-      body{max-width:8in;margin:24px auto;padding:0 12px;color:#171d30;font:11pt/1.35 system-ui,sans-serif}
+      body{max-width:8in;margin:24px auto;padding:0 12px;color:#171d30;font:13pt/1.22 system-ui,sans-serif}
       header{display:flex;align-items:center;justify-content:space-between;gap:12px}
       h1{font-size:23pt;margin:0 0 8pt}
       h2{margin:9pt 0 5pt;font-size:15pt}
-      h3{margin:0 0 4pt;font-size:13pt}
+      h3{margin:0 0 3pt;font-size:14.5pt}
       h2,h3{break-after:avoid}
       article{margin:0 0 8pt;break-inside:avoid}
       .calc-example-sections{display:grid;gap:2pt}
-      .calc-example-section{display:grid;grid-template-columns:80pt minmax(0,1fr);border:.65pt solid #9aa6bd}
+      .calc-example-section{display:grid;grid-template-columns:77pt minmax(0,1fr);border:.65pt solid #9aa6bd}
       .calc-example-section.is-given{border-color:#245dc2;background:#dbe5f7}
-      .calc-example-section-label{padding:4pt 7pt;background:#e8ebf2;border-right:.65pt solid #9aa6bd;font-size:8.5pt;font-weight:800;text-transform:uppercase}
+      .calc-example-section-label{padding:3pt 6pt;background:#e8ebf2;border-right:.65pt solid #9aa6bd;font-size:9.5pt;font-weight:800;text-transform:uppercase}
       .is-given .calc-example-section-label{background:#b4c7eb}
-      .calc-example-copy{padding:4pt 8pt;overflow-wrap:anywhere}
+      .calc-example-copy{padding:3pt 7pt;overflow-wrap:anywhere}
       .is-result .calc-example-copy{font-weight:750}
-      .is-notes .calc-example-copy{font-size:9pt}
+      .is-notes .calc-example-copy{font-size:10.5pt}
       .calc-example-ink-red{color:#a61329}
       .calc-example-ink-blue{color:#1755a7}
       .calc-example-ink-green{color:#17634a}
@@ -14350,8 +14355,6 @@ function calculationExamplesPrintHtml(formulas,exampleMap){
       .calc-example-frac-top{border-bottom:1pt solid currentColor;padding-bottom:.1em}
       .calc-example-frac-bottom{padding-top:.1em}
       img{display:block;max-width:100%;max-height:4in;object-fit:contain;margin:7pt auto}
-      .missing-examples{columns:2;margin:0 0 8pt;padding-left:16pt}
-      .missing-examples li{break-inside:avoid;margin-bottom:2pt}
       button{padding:8px 12px;cursor:pointer}
       @media print{
         body{margin:0;padding:0;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -14885,7 +14888,7 @@ function drawStudyPdfTitle(doc,title,pageW,margin){
 function layoutCalcPdfEquation(doc,formula,maxWidth){
   let spec=calcPdfDisplaySpec(formula);
   if(!spec&&(formula.numerator||formula.denominator)){
-    const label=String(formula.result_label||formula.name||'').replace(/\s*=\s*$/,'');
+    const label=String(formula.result_label||formula.name||'').replace(/\s*=\s*$/,'').replace(/^RhIG vials$/i,'Vials');
     const operation=calcOperationText(formula.multiplier);
     spec=[[calcTextSpec(label+' ='),calcFractionSpec(formula.numerator||'...',formula.denominator||'...')]];
     if(operation)spec[0].push(calcTextSpec(operation));
@@ -14895,122 +14898,103 @@ function layoutCalcPdfEquation(doc,formula,maxWidth){
     spec=(steps.length?steps:[formula.formula||formula.name]).map(step=>[calcTextSpec(step)]);
   }
 
-  const pdfText=value=>rrPdfText(value).replace(/−/g,'-').replace(/÷/g,'/').replace(/√n/g,'sqrt(n)').replace(/√/g,'sqrt');
-  const gap=1.4,defaultSize=14.5;
-  doc.setFont('helvetica','normal');
-  return spec.flatMap(sourceLine=>{
-    doc.setFontSize(defaultSize);
-    const fixedWidth=gap*Math.max(0,sourceLine.length-1)+2*sourceLine.filter(part=>part.top!==undefined).length;
-    const textWidth=sourceLine.reduce((sum,part)=>sum+(part.top===undefined
-      ?doc.getTextWidth(pdfText(part.text))
-      :Math.max(doc.getTextWidth(pdfText(part.top)),doc.getTextWidth(pdfText(part.bottom)))),0);
-    const fit=defaultSize*Math.min(1,(maxWidth-fixedWidth)/Math.max(textWidth,1));
-    const fontSize=fit>=12.5?fit:defaultSize;
-    const lineHeight=fontSize*.37;
-    doc.setFontSize(fontSize);
-    const parts=sourceLine.flatMap(part=>{
-      if(part.top===undefined){
-        return doc.splitTextToSize(pdfText(part.text),maxWidth).map(text=>({text,width:doc.getTextWidth(text),height:lineHeight}));
-      }
-      const top=doc.splitTextToSize(pdfText(part.top),maxWidth-2);
-      const bottom=doc.splitTextToSize(pdfText(part.bottom),maxWidth-2);
-      const width=Math.max(...[...top,...bottom].map(text=>doc.getTextWidth(text)))+2;
-      return [{top,bottom,width,height:(top.length+bottom.length)*lineHeight+1}];
-    });
-    const lines=[];
-    let row={parts:[],width:0,height:lineHeight,fontSize,lineHeight};
-    parts.forEach(part=>{
-      if(row.parts.length&&row.width+gap+part.width>maxWidth+.01){
-        lines.push(row);
-        row={parts:[],width:0,height:lineHeight,fontSize,lineHeight};
-      }
-      row.width+=part.width+(row.parts.length?gap:0);
-      row.height=Math.max(row.height,part.height);
-      row.parts.push(part);
-    });
-    if(row.parts.length)lines.push(row);
-    return lines;
-  });
-}
-
-function drawCalcPdfEquation(doc,lines,center,y){
-  doc.setFont('helvetica','normal');doc.setTextColor(20,20,20);
-  lines.forEach(line=>{
-    const {lineHeight,fontSize}=line;
-    doc.setFontSize(fontSize);
-    let x=center-line.width/2;
-    line.parts.forEach(part=>{
-      const midX=x+part.width/2,midY=y+line.height/2;
-      if(part.top){
-        const topY=midY-part.height/2;
-        const barY=topY+part.top.length*lineHeight+.5;
-        part.top.forEach((text,index)=>doc.text(text,midX,topY+(index+.5)*lineHeight,{align:'center',baseline:'middle'}));
-        doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.line(x,barY,x+part.width,barY);
-        part.bottom.forEach((text,index)=>doc.text(text,midX,barY+.5+(index+.5)*lineHeight,{align:'center',baseline:'middle'}));
-      }else{
-        doc.text(part.text,midX,midY,{align:'center',baseline:'middle'});
-      }
-      x+=part.width+1.4;
-    });
-    y+=line.height;
+  const pdfText=value=>rrPdfText(value).replace(/−/g,'-').replace(/ x /g,' × ').replace(/^x(?=\s)/,'×')
+    .replace(/√n/g,'sqrt(n)').replace(/√/g,'sqrt');
+  const operand=value=>{
+    const text=pdfText(value).replace(/^(\d+)\s+\(([^()]+)\)$/,'$1 × $2');
+    return /[+×÷*/]|\s-\s/.test(text)?`(${text})`:text;
+  };
+  doc.setFont('helvetica','normal');doc.setFontSize(14.5);
+  return spec.flatMap(line=>{
+    const hasSurroundingMath=line.filter(part=>part.top!==undefined).length>1||
+      line.some(part=>part.text&&!part.text.trim().endsWith('='));
+    const equation=line.map(part=>{
+      if(part.top===undefined)return pdfText(part.text);
+      const division=`${operand(part.top)} ÷ ${operand(part.bottom)}`;
+      return hasSurroundingMath?`(${division})`:division;
+    }).join(' ').replace(/sqrt \(/g,'sqrt(').replace(/\( /g,'(').replace(/ \)/g,')');
+    return doc.splitTextToSize(equation,maxWidth);
   });
 }
 
 function drawCalcTemplatePages(doc,calcData,pageW,pageH,margin,blank=false){
   const groups=calcFormulaGroups(calcData);
-  const width=pageW-margin*2,groupH=7.5,top=17.5,bottom=pageH-8;
-  const headingLineH=5.5,noteLineH=4.3,pad=1.25,sidePad=2;
+  const width=pageW-margin*2,nameW=width*.36,equationW=width-nameW;
+  const groupH=6,top=17.5,headerH=7.5,bottom=pageH-7;
+  const nameLineH=5.45,equationLineH=5.35,noteLineH=4.15,pad=.52,sidePad=2.5;
+  const equationX=margin+nameW;
   const title=blank?'ASCP Formula Sheet - Blank Practice':'ASCP Formula Sheet';
-  drawStudyPdfTitle(doc,title,pageW,margin);
-  let y=top;
-  groups.forEach(group=>{
-    for(let start=0;start<group.items.length;start+=2){
-      const pair=group.items.slice(start,start+2);
-      const cellW=width/pair.length;
-      const cells=pair.map(formula=>{
-        doc.setFont('helvetica','bold');doc.setFontSize(14.5);
-        const name=doc.splitTextToSize(rrPdfText(calcDisplayName(formula)),cellW-2*sidePad);
-        const equation=blank?[]:layoutCalcPdfEquation(doc,formula,cellW-2*sidePad);
-        const note=String(formula.notes||'').trim();
-        doc.setFont('helvetica','normal');doc.setFontSize(10.5);
-        const notes=!blank&&note?doc.splitTextToSize(rrPdfText(note),cellW-2*sidePad):[];
-        const equationHeight=equation.reduce((sum,line)=>sum+line.height,0);
-        return {name,equation,notes,bodyHeight:blank?11.5:2*pad+equationHeight+notes.length*noteLineH+(notes.length?pad:0)};
-      });
-      const headingH=Math.max(...cells.map(cell=>cell.name.length))*headingLineH+2*pad;
-      const rowH=headingH+Math.max(...cells.map(cell=>cell.bodyHeight));
-      let showGroup=start===0;
-      if(y>top&&y+rowH+(showGroup?groupH:0)>bottom){
-        doc.addPage('letter','portrait');
-        drawStudyPdfTitle(doc,title,pageW,margin);
-        y=top;
-        showGroup=true;
-      }
-      if(showGroup){
-        doc.setFillColor(...STUDY_PDF_PANEL_COLORS[0].category);doc.setDrawColor(0,0,0);doc.setLineWidth(.45);
-        doc.rect(margin,y,width,groupH,'FD');
-        doc.setTextColor(0,0,0);doc.setFont('times','bold');doc.setFontSize(14);
-        doc.text(rrPdfText(group.name),pageW/2,y+groupH/2,{align:'center',baseline:'middle'});
-        y+=groupH;
-      }
-      cells.forEach(({name,equation,notes},index)=>{
-        const x=margin+index*cellW,center=x+cellW/2;
-        doc.setDrawColor(0,0,0);doc.setLineWidth(.3);doc.setFillColor(255,255,255);
-        doc.rect(x,y,cellW,rowH,'FD');
-        doc.setFillColor(...STUDY_PDF_PANEL_COLORS[index].analyte);
-        doc.rect(x,y,cellW,headingH,'FD');
-        doc.setFont('helvetica','bold');doc.setFontSize(14.5);doc.setTextColor(20,20,20);
-        name.forEach((text,line)=>doc.text(text,center,y+(headingH-name.length*headingLineH)/2+(line+.5)*headingLineH,{align:'center',baseline:'middle'}));
-        const equationY=y+headingH+pad;
-        drawCalcPdfEquation(doc,equation,center,equationY);
-        if(notes.length){
-          const notesY=equationY+equation.reduce((sum,line)=>sum+line.height,0)+pad;
-          doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(166,19,41);
-          notes.forEach((text,line)=>doc.text(text,center,notesY+(line+.5)*noteLineH,{align:'center',baseline:'middle'}));
+  function drawPageHeader(){
+    drawStudyPdfTitle(doc,title,pageW,margin);
+    [[margin,nameW,'Calculation'],[equationX,equationW,blank?'Write the equation':'Equation']].forEach(([x,w,label],index)=>{
+      doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.setFillColor(...STUDY_PDF_PANEL_COLORS[index].head);
+      doc.rect(x,top,w,headerH,'FD');
+      doc.setFont('helvetica','bold');doc.setFontSize(13.5);doc.setTextColor(20,20,20);
+      doc.text(label,x+w/2,top+headerH/2,{align:'center',baseline:'middle'});
+    });
+    return top+headerH;
+  }
+  const rows=groups.flatMap(group=>group.items.map((formula,index)=>{
+    doc.setFont('helvetica','bold');doc.setFontSize(14.5);
+    const name=doc.splitTextToSize(rrPdfText(calcDisplayName(formula)),nameW-2*sidePad);
+    const equation=blank?[]:layoutCalcPdfEquation(doc,formula,equationW-2*sidePad);
+    const note=String(formula.notes||'').trim();
+    doc.setFont('helvetica','normal');doc.setFontSize(10.5);
+    const notes=!blank&&note?doc.splitTextToSize(rrPdfText(note),equationW-2*sidePad):[];
+    const equationHeight=equation.length*equationLineH;
+    const contentHeight=equationHeight+notes.length*noteLineH+(notes.length?pad:0);
+    const height=Math.max(blank?8:0,name.length*nameLineH,contentHeight)+2*pad;
+    return {group:group.name,first:index===0,name,equation,notes,equationHeight,contentHeight,height};
+  }));
+  const pageCapacity=bottom-top-headerH;
+  const fullHeight=rows.reduce((sum,row)=>sum+row.height+(row.first?groupH:0),0);
+  let pageBreak=-1,breakCost=Infinity,usedHeight=0;
+  if(fullHeight>pageCapacity){
+    rows.forEach((row,index)=>{
+      if(index>0){
+        const remainder=fullHeight-usedHeight+(row.first?0:groupH);
+        const cost=Math.abs(usedHeight-remainder)+(row.first?0:groupH);
+        if(usedHeight<=pageCapacity&&remainder<=pageCapacity&&cost<breakCost){
+          pageBreak=index;
+          breakCost=cost;
         }
-      });
-      y+=rowH;
+      }
+      usedHeight+=row.height+(row.first?groupH:0);
+    });
+  }
+
+  let y=drawPageHeader();
+  rows.forEach((row,index)=>{
+    let showGroup=row.first;
+    if(index===pageBreak||y+row.height+(showGroup?groupH:0)>bottom){
+      doc.addPage('letter','portrait');
+      y=drawPageHeader();
+      showGroup=true;
     }
+    if(showGroup){
+      doc.setDrawColor(0,0,0);doc.setLineWidth(.45);doc.setFillColor(...STUDY_PDF_PANEL_COLORS[0].category);
+      doc.rect(margin,y,width,groupH,'FD');
+      doc.setFont('times','bold');doc.setFontSize(14);doc.setTextColor(20,20,20);
+      doc.text(rrPdfText(row.group),pageW/2,y+groupH/2,{align:'center',baseline:'middle'});
+      y+=groupH;
+    }
+
+    doc.setDrawColor(0,0,0);doc.setLineWidth(.35);doc.setFillColor(...STUDY_PDF_PANEL_COLORS[0].analyte);
+    doc.rect(margin,y,nameW,row.height,'FD');
+    doc.setFillColor(255,255,255);
+    doc.rect(equationX,y,equationW,row.height,'FD');
+
+    doc.setFont('helvetica','bold');doc.setFontSize(14.5);doc.setTextColor(20,20,20);
+    row.name.forEach((text,line)=>doc.text(text,margin+sidePad,y+(row.height-row.name.length*nameLineH)/2+(line+.5)*nameLineH,{baseline:'middle'}));
+    const equationY=y+(row.height-row.contentHeight)/2;
+    doc.setFont('helvetica','normal');doc.setFontSize(14.5);
+    row.equation.forEach((text,line)=>doc.text(text,equationX+sidePad,equationY+(line+.5)*equationLineH,{baseline:'middle'}));
+    if(row.notes.length){
+      const notesY=equationY+row.equationHeight+pad;
+      doc.setFont('helvetica','normal');doc.setFontSize(10.5);doc.setTextColor(166,19,41);
+      row.notes.forEach((text,line)=>doc.text(text,equationX+sidePad,notesY+(line+.5)*noteLineH,{baseline:'middle'}));
+    }
+    y+=row.height;
   });
 }
 
