@@ -13854,14 +13854,14 @@ async function renderFormulasView(v){
   const calcCats=groupBy(calcData);
   const rrCats=groupBy(rrData);
   const activeTab=appState._fmTab||'calc';
-  const exampleMap=activeTab==='examples'?await loadCalculationExamples(calcData):{};
+  const exampleMap=activeTab==='rr'?null:await loadCalculationExamples(calcData);
 
   v.innerHTML=`<div class="formula-view-shell">
     <div class="flex-center gap-12 mb-16 flex-wrap">
       <button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button>
       <div class="section-title">Calculations &amp; Reference Ranges</div>
       <div class="flex gap-8 ml-auto flex-wrap">
-        <button class="btn btn-ghost btn-sm" onclick="openFormulasExport()">Print / PDF</button>
+        <button class="btn btn-ghost btn-sm" onclick="${activeTab==='examples'?'openCalculationExamplesPrint()':'openFormulasExport()'}">Print / PDF</button>
         ${isAdmin&&activeTab==='calc'?`<button class="btn btn-primary btn-sm" onclick="openFormulaEditor(null,'calc')">+ Add Calculation</button>`:''}
       </div>
     </div>
@@ -13966,7 +13966,7 @@ function sortCalcGroupItems(items){
   }).map(entry=>entry.item);
 }
 
-function calcFormulaGroups(items){
+function calcFormulaGroups(items,exampleMap=window._calcExampleMap){
   const groups=[
     {name:'Hematology',items:[]},
     {name:'Chemistry',items:[]},
@@ -13982,7 +13982,18 @@ function calcFormulaGroups(items){
     group.items.push(item);
   });
   groups.forEach(group=>{group.items=sortCalcGroupItems(group.items);});
-  return groups.filter(group=>group.items.length);
+  if(!exampleMap)return groups.filter(group=>group.items.length);
+  const withExamples=[],withoutExamples=[];
+  groups.forEach(group=>{
+    const filled=[],blank=[];
+    group.items.forEach(item=>{
+      const bucket=calcExampleHasContent(exampleMap[calcExampleKey(item)])?filled:blank;
+      bucket.push(item);
+    });
+    if(filled.length)withExamples.push({...group,items:filled});
+    if(blank.length)withoutExamples.push({name:`${group.name} – No example`,items:blank,withoutExample:true});
+  });
+  return [...withExamples,...withoutExamples];
 }
 
 function calcSaveGroupOrder(groups){
@@ -14138,7 +14149,11 @@ async function loadCalculationExamples(calcData){
     const {data,error}=await sb.from('mlsboc_cases').select('id,title,scenario,steps,answer,images,group_label,case_data').eq('subject','calculation_example');
     if(error)throw error;
     (data||[]).forEach(row=>{map[String(row.group_label||'').trim().toLowerCase()]=row;});
-  }catch(error){console.warn('Calculation examples fetch failed:',error);}
+  }catch(error){
+    console.warn('Calculation examples fetch failed:',error);
+    window._calcExampleMap=null;
+    return null;
+  }
   window._calcExampleMap=map;
   return map;
 }
@@ -14159,7 +14174,7 @@ function renderCalcExamplesTab(all,exampleMap){
   };
   return `<section class="study-template-sheet calc-template-sheet calc-examples-sheet">
     <div class="study-template-title">Calculation Examples</div>
-    <div class="calc-template-groups">${calcFormulaGroups(all).map(group=>{
+    <div class="calc-template-groups">${calcFormulaGroups(all,exampleMap).map(group=>{
       const rows=Math.ceil(group.items.length/2);
       return `<section class="calc-template-group"><div class="study-template-section-title">${esc(group.name)}</div><div class="calc-template-rows">${Array.from({length:rows},(_,index)=>{const first=group.items[index*2],second=group.items[index*2+1];return `<div class="calc-template-row">${cell(first,!second)}${cell(second)}</div>`;}).join('')}</div></section>`;
     }).join('')}</div>
@@ -14290,6 +14305,72 @@ function calculationExampleSectionsHtml(row){
   const labels={given:'Given',work:'Work / Steps',result:'Answer',notes:'Notes'};
   const content=Object.entries(labels).filter(([key])=>sections[key].trim()).map(([key,label])=>`<section class="calc-example-section is-${key}"><div class="calc-example-section-label">${label}</div><div class="calc-example-copy">${renderCalculationExampleText(sections[key])}</div></section>`).join('');
   return content?`<div class="calc-example-sections">${content}</div>`:'';
+}
+
+function calculationExamplesPrintHtml(formulas,exampleMap){
+  const groups=calcFormulaGroups(formulas,exampleMap);
+  const content=groups.map(group=>`
+    <section class="example-group">
+      <h2>${esc(group.name)}</h2>
+      ${group.withoutExample?`<ul class="missing-examples">${group.items.map(formula=>`<li>${esc(calcDisplayName(formula))}</li>`).join('')}</ul>`:group.items.map(formula=>{
+        const row=exampleMap[calcExampleKey(formula)];
+        const images=calcExampleImages(row);
+        return `<article>
+          <h3>${esc(calcDisplayName(formula))}</h3>
+          ${calculationExampleSectionsHtml(row)}
+          ${images.map(url=>`<img src="${esc(url)}" alt="">`).join('')}
+        </article>`;
+      }).join('')}
+    </section>`).join('');
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Calculation Examples</title>
+    <style>
+      @page{size:letter portrait;margin:12mm}
+      *{box-sizing:border-box}
+      body{max-width:8in;margin:24px auto;padding:0 12px;color:#171d30;font:11pt/1.35 system-ui,sans-serif}
+      header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      h1{font-size:23pt;margin:0 0 8pt}
+      h2{margin:9pt 0 5pt;font-size:15pt}
+      h3{margin:0 0 4pt;font-size:13pt}
+      h2,h3{break-after:avoid}
+      article{margin:0 0 8pt;break-inside:avoid}
+      .calc-example-sections{display:grid;gap:2pt}
+      .calc-example-section{display:grid;grid-template-columns:80pt minmax(0,1fr);border:.65pt solid #9aa6bd}
+      .calc-example-section.is-given{border-color:#245dc2;background:#dbe5f7}
+      .calc-example-section-label{padding:4pt 7pt;background:#e8ebf2;border-right:.65pt solid #9aa6bd;font-size:8.5pt;font-weight:800;text-transform:uppercase}
+      .is-given .calc-example-section-label{background:#b4c7eb}
+      .calc-example-copy{padding:4pt 8pt;overflow-wrap:anywhere}
+      .is-result .calc-example-copy{font-weight:750}
+      .is-notes .calc-example-copy{font-size:9pt}
+      .calc-example-ink-red{color:#a61329}
+      .calc-example-ink-blue{color:#1755a7}
+      .calc-example-ink-green{color:#17634a}
+      .calc-example-frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .18em;line-height:1.2}
+      .calc-example-frac-top,.calc-example-frac-bottom{padding:0 .18em}
+      .calc-example-frac-top{border-bottom:1pt solid currentColor;padding-bottom:.1em}
+      .calc-example-frac-bottom{padding-top:.1em}
+      img{display:block;max-width:100%;max-height:4in;object-fit:contain;margin:7pt auto}
+      .missing-examples{columns:2;margin:0 0 8pt;padding-left:16pt}
+      .missing-examples li{break-inside:avoid;margin-bottom:2pt}
+      button{padding:8px 12px;cursor:pointer}
+      @media print{
+        body{margin:0;padding:0;max-width:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+        button{display:none}
+      }
+    </style>
+    <header><h1>Calculation Examples</h1><button type="button" onclick="window.print()">Print / Save as PDF</button></header>
+    ${content}</html>`;
+}
+
+function openCalculationExamplesPrint(){
+  const formulas=Object.values(window._calcExampleFormulaMap||{});
+  const exampleMap=window._calcExampleMap;
+  if(!exampleMap||!formulas.length){alert('Calculation examples could not be loaded. Reopen the tab and try again.');return;}
+  const preview=window.open('','_blank');
+  if(!preview){alert('Allow pop-ups to open the calculation examples print preview.');return;}
+  preview.opener=null;
+  preview.document.write(calculationExamplesPrintHtml(formulas,exampleMap));
+  preview.document.close();
 }
 
 async function removeCalculationExampleMedia(key,type,index){
@@ -14731,6 +14812,7 @@ async function openFormulasExport(){
     ({calcData,rrData}=splitFormulaRows(allRows));
   }catch(e){calcData=CALC_PLACEHOLDERS;rrData=RR_PLACEHOLDERS;}
   if(!calcData.length&&!rrData.length){alert('Nothing to export yet.');return;}
+  if(calcData.length&&appState._fmTab==='rr')await loadCalculationExamples(calcData);
   window._formulaExportData={calcData,rrData};
 
   document.getElementById('condition-modal-body').innerHTML=`
